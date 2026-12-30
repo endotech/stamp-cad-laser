@@ -247,16 +247,16 @@ dialog{border:1px solid #cbded7;border-radius:14px;color:var(--text);width:min(5
 <div class="cam-settings">
  <section class="cam-section" id="camPlacement"><h3>1. 配置を決める</h3><div class="field"><label for="camBedSize">実機のX/Y方向（取扱説明書・設定と照合）</label><select id="camBedSize"><option value="381x305">X 381 × Y 305 mm</option><option value="305x381">X 305 × Y 381 mm</option></select></div>
  <div class="two"><div class="field"><label for="camX">左端 X (mm)</label><input id="camX" type="number" min="0" step=".1" value="10"></div><div class="field"><label for="camY">下端 Y (mm)</label><input id="camY" type="number" min="0" step=".1" value="10"></div></div><div class="cam-inline"><button id="camCenter">中央に配置</button><span id="camDims"></span></div><p>この配置X/YはNCファイル出力用です。直接加工試験では、現在の機械座標を印面左下の基準として使います。ゴム版の実物位置・方向と一致することを確認してください。</p></section>
- <section class="cam-section"><h3>2. USB通信（任意） <span id="camSerialStatus" class="cam-status">未接続</span></h3><p>Chrome / EdgeのUSBシリアル対応環境で試せます。他の加工ソフトを閉じ、機械が停止中であることを確認してください。</p>
- <div class="cam-inline"><select id="camBaud" aria-label="通信速度"><option value="115200">115200 baud（Falcon A1確認済み）</option><option value="230400">230400 baud</option><option value="57600">57600 baud</option></select><button id="camConnect">USB接続</button></div>
- <div class="cam-inline"><button id="camRead" disabled>機器情報を取得</button><button id="camDisconnect" disabled>切断</button></div>
- <div id="camDeviceInfo" class="cam-readout">機器設定はまだ未確認です。</div>
+ <section class="cam-section"><h3>2. USB通信（任意） <span id="camSerialStatus" class="cam-status">未接続</span></h3><p>Chrome / EdgeのUSBシリアル対応環境で試せます。他の加工ソフトを閉じ、機械が停止中であることを確認してください。接続後は読取り専用診断を自動実行します。移動・照射・本体設定の変更は行いません。</p>
+ <div class="cam-inline"><select id="camBaud" aria-label="通信速度"><option value="115200">115200 baud（Falcon A1確認済み）</option><option value="230400">230400 baud</option><option value="57600">57600 baud</option></select><button id="camConnect">USB接続・自動診断</button></div>
+ <div class="cam-inline"><button id="camRead" disabled>診断を再実行（無移動）</button><button id="camDisconnect" disabled>切断</button></div>
+ <div id="camDeviceInfo" class="cam-readout">機器設定はまだ未確認です。</div><div id="camAutoDiag" class="cam-jog-gate" role="status">USB接続すると、機器情報と停止状態を自動診断します。</div>
  <div class="cam-hardware"><div><span>実機のX/Y範囲</span><b id="camTravel">未取得</b></div><div><span>ファームウェア</span><b id="camFirmware">未取得</b></div><div><span>機械座標 MPos (mm)</span><b id="camPosition">未取得</b></div><div><span>制御条件</span><b id="camProtection">未取得</b></div></div>
  <details><summary>通信ログを見る</summary><div class="cam-inline"><button id="camCopyLog" type="button">ログをダウンロード</button></div><pre id="camLog" aria-live="polite"></pre></details>
  </section>
  <section class="cam-section cam-motion"><h3>3. 無照射・1mm移動テスト <span class="cam-status">試験機能</span></h3>
  <p>機器情報を取得し、GRBL 1.1系・Idle・位置・保護設定が確認できた場合のみ有効になります。ソフトリミットOFF・ハードリミットON・原点復帰ONの場合は各方向1回の無照射診断のみです。加工位置の原点設定や本体設定の変更は行いません。</p>
- <div id="camJogGate" class="cam-jog-gate" role="status">まず「機器情報を取得」を押してください。</div>
+ <div id="camJogGate" class="cam-jog-gate" role="status">USB接続・自動診断を行ってください。</div>
  <label class="cam-check"><input type="checkbox" id="camJogSafe"> 取扱説明書に従った原点復帰を確認済み。カバーは閉じ、ヘッドの四方20mm以上が空いており、治具・材料との干渉がなく、教員が立ち会い本体の物理停止手段をすぐ使える状態です。</label>
  <div class="cam-jog-grid"><span></span><button id="camJogYP" type="button" disabled>Y ＋ 1mm</button><span></span><button id="camJogXM" type="button" disabled>X − 1mm</button><span class="cam-jog-center">1 mm</span><button id="camJogXP" type="button" disabled>X ＋ 1mm</button><span></span><button id="camJogYM" type="button" disabled>Y − 1mm</button><span></span></div>
  <button id="camOffVerify" type="button" class="full" disabled>照射停止を再確認（無移動）</button>
@@ -915,7 +915,8 @@ function parseStatus(s){
 function gateReason(st=statusReport,kind="direct"){
  if(!port||closing||!writer)return '未接続です。';
  if(fault)return diag.readError?'機器情報の読取り失敗：'+diag.readError+'。本体停止・他の加工ソフト終了後にUSBを切断・再接続してください。':diag.jogError?'診断中止：'+diag.jogError+'。実機の停止と無照射を確認してください。':'通信または停止異常。実機を確認し、停止後に再接続してください。';
- if(!diag.queried)return '機器情報を取得してください。';
+ if(!diag.queried)return 'USB接続・自動診断を行ってください。';
+ if(diag.scanDone!==true||diag.scanIssue)return diag.scanIssue||'停止状態の自動診断が未完了です。';
  if(num('camBaud')!==115200)return '確認済みの115200 baudで接続してください。';
  if(!/^1\.1(?:[a-z]|[.:\s]|$)/i.test(diag.ver||''))return 'GRBL 1.1系を確認できません。移動は許可されません。';
  if(diag[130]!==381||diag[131]!==305||diag[23]!==3||diag[30]!==1000||diag[32]!==1)return '確認済みのFalcon A1実機設定と一致しません。移動は許可されません。';
@@ -938,7 +939,9 @@ function gateReason(st=statusReport,kind="direct"){
 function displayDiagnostics(){
  const p=positionOf(statusReport);
  el('camTravel').textContent=diag[130]!==undefined&&diag[131]!==undefined?diag[130]+' × '+diag[131]+' mm':'未取得';
- el('camFirmware').textContent=diag.ver||'未取得';
+ el('camFirmware').textContent=diag.cvVersion?diag.ver+' / '+diag.cvVersion:diag.ver||'未取得';
+ const a=el('camAutoDiag');a.textContent=querying?'自動診断中：'+(diag.scanStage||'機器情報を取得しています')+'（移動・照射なし）':diag.readError?'診断中止：'+diag.readError:diag.scanIssue?'通信成功／'+diag.scanIssue:diag.scanDone===true?'通信・制御応答を取得しました。照射停止の実機確認は別途必要です。':port?'USB接続済み。診断を実行してください。':'USB接続すると、機器情報と停止状態を自動診断します。';
+ a.classList.toggle('ready',diag.scanDone===true&&!diag.scanIssue&&!querying&&!fault);
  el('camPosition').textContent=p?p.slice(0,2).map(x=>x.toFixed(3)).join(' / '):'未取得';
  el('camProtection').textContent='$20 '+(diag[20]??'—')+' / $21 '+(diag[21]??'—')+' / $22 '+(diag[22]??'—')+' / $23 '+(diag[23]??'—')+' / $13 '+(diag[13]??'—');
  const reason=gateReason(statusReport,'jog'),b=el('camJogGate'),diagnostic=observedHardLimitProfile();
@@ -969,6 +972,7 @@ function receive(line){
  if(setting){const n=Number(setting[1]),v=Number(setting[2]);if(directBusy){fault=true;settle(Error('加工中に予期しない設定応答を受信'));clearDirect(true)}else if(Number.isFinite(v))diag[n]=v}
  const ver=line.match(/^\[VER:([^\]]+)\]$/i)||line.match(/^Grbl\s+([^\s]+).*$/i);
  if(ver){diag.ver=ver[1].slice(0,80);if(directBusy&&/^Grbl\s/i.test(line)){fault=true;settle(Error('機器再起動'));clearDirect(true)}}
+ const cv=line.match(/^\[software versions:\s*(CV40-MASTER-Release[^\]]*)\]$/i);if(cv)diag.cvVersion=cv[1].slice(0,100);
  const modal=line.match(/^\[GC:(.*)\]$/);
  if(modal)modalReport=modal[1];
  const st=parseStatus(line);
@@ -1022,6 +1026,7 @@ el('camConnect').onclick=async()=>{
   port=requested;writer=port.writable.getWriter();appendLog('ポートを開きました。機器は未識別です。');readTask=readLoop(port);
  }catch(e){appendLog('接続できません: '+e.message);mark('USB接続に失敗しました。ケーブル・COMポート・他のソフトとの競合を確認してください。');if(port){fault=true;disconnect()}}
  finally{connecting=false;serialUI()}
+ if(port&&port===requested&&!closing&&!fault&&dlg.open&&!document.hidden){queryTask=queryDevice();await queryTask}
 };
 el('camDisconnect').onclick=disconnect;
 async function queryDevice(){
@@ -1033,7 +1038,7 @@ async function queryDevice(){
   // Read-only transaction order. Do not send a real-time status query immediately
   // before the firmware query, as the observed A1 returned error:2 on that sequence.
   await wait(500);alive();
-  const read=async(label,fn)=>{stage=label;noteJog('読取り中：'+label);alive();await fn();alive();await wait(220);alive();};
+  const read=async(label,fn)=>{stage=label;diag.scanStage=label;noteJog('読取り中：'+label);alive();await fn();alive();await wait(220);alive();};
   await read('保護・機器設定 ($$)',()=>sendLine('$$',5000));
   await read('ファームウェア情報 ($I)',()=>sendLine('$I',5000));
   await read('現在の制御モード ($G)',()=>sendLine('$G',5000));
@@ -1043,9 +1048,12 @@ async function queryDevice(){
   if(![13,20,21,22,23,30,32,130,131].every(n=>Number.isFinite(diag[n])))throw Error('保護・機器設定の一部が未受信です');
   if(!modalReport)throw Error('制御モードが未受信です');
   if(!statusReport?.mpos)throw Error('機械座標 MPos が未受信です');
-  diag.queried=true;
+  stage='停止状態の読取り診断';diag.scanStage=stage;serialUI();
+  const result=await scanReadOnly(statusReport,modalReport,queryStatus,alive);
+  diag.scanDone=true;diag.scanIssue=result.issue;diag.queried=true;
   if(diag[130]===381&&diag[131]===305){el('camBedSize').value='381x305';invalidate();preview()}
-  noteJog('機器情報を取得しました。移動前の安全確認が必要です。');
+  appendLog('自動診断: '+(diag.cvVersion||diag.ver)+' / '+(result.issue||'M5・S0 / Idle / FS:0,0 / Ov（A:なし）')+' / 読取りのみ');
+  noteJog(result.issue?'自動診断完了：'+result.issue:'制御応答の診断が完了しました。移動前の安全確認が必要です。');
  }catch(e){fault=true;diag.queried=false;diag.readError=stage+' / '+String(e.message).slice(0,120);appendLog('読取り中止: '+diag.readError);noteJog('情報取得中止: '+diag.readError+'。実機の停止を確認し、再接続してください。')}
  finally{busy=false;querying=false;serialUI()}
 }
@@ -1056,6 +1064,22 @@ function laserOff(modal){if(!modal)return false;const words=modal.split(/\s+/);r
 // Accessory A: is only reported alongside Ov: periodically. Its absence on a
 // status packet without Ov is not proof of OFF. Require fresh modal + Ov/FS.
 const sameXY=(a,b)=>a&&b&&a.slice(0,2).every(Number.isFinite)&&b.slice(0,2).every(Number.isFinite)&&Math.abs(a[0]-b[0])<=.15&&Math.abs(a[1]-b[1])<=.15;
+// Diagnostic never sends movement, output commands, configuration writes, or resets.
+async function scanReadOnly(initial,modal,readStatus,alive){
+ const mismatch='M5・S0と出力ゼロに対して A:S が残存。メーカー確認が必要です。移動・直接加工はロック中です。';
+ if(!laserOff(modal))return {issue:'停止モード（M5・S0）を確認できません。移動・直接加工はロック中です。'};
+ const expected=initial?.mpos;
+ if(!expected)return {issue:'実機の機械座標を確認できません。移動・直接加工はロック中です。'};
+ let st=initial;
+ for(let i=0;i<32;i++){
+  alive();
+  if(!st||st.state!=='Idle'||st.pins||st.feed!==0||st.spindle!==0||!sameXY(st.mpos,expected))return {issue:'待機・出力・座標・入力ピンの状態が未確認です。移動・直接加工はロック中です。'};
+  if(st.accessory)return {issue:st.accessory==='S'?mismatch:'付属装置状態 A:'+st.accessory+' が残存。移動・直接加工はロック中です。'};
+  if(st.hasOverride)return {issue:''};
+  if(i<31){await wait(220);alive();st=await readStatus();alive()}
+ }
+ return {issue:'付属装置状態の確認に必要な Ov 応答が未受信です。移動・直接加工はロック中です。'};
+}
 async function verifyIdleOff(expected,alive){
  alive();await sendLine('M5 S0');alive();modalReport=null;await sendLine('$G');alive();
  if(!laserOff(modalReport))throw Error('照射停止 M5・S0 の応答を確認できません');
