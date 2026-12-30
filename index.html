@@ -254,7 +254,18 @@ dialog{border:1px solid #cbded7;border-radius:14px;color:var(--text);width:min(5
  <div class="cam-hardware"><div><span>実機のX/Y範囲</span><b id="camTravel">未取得</b></div><div><span>ファームウェア</span><b id="camFirmware">未取得</b></div><div><span>機械座標 MPos (mm)</span><b id="camPosition">未取得</b></div><div><span>制御条件</span><b id="camProtection">未取得</b></div></div>
  <details><summary>通信ログを見る</summary><div class="cam-inline"><button id="camCopyLog" type="button">ログをダウンロード</button></div><pre id="camLog" aria-live="polite"></pre></details>
  </section>
- <section class="cam-section cam-motion"><h3>3. 無照射・1mm移動テスト <span class="cam-status">試験機能</span></h3>
+ <section class="cam-section cam-motion"><h3>3. 初期位置・無照射移動 <span class="cam-status">Falcon A1 試験機能</span></h3>
+ <div style="border:1px solid #b8d5c2;border-radius:10px;padding:12px;background:#fff;margin-bottom:12px">
+ <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><b>初期位置へ移動</b><span class="cam-status">X 100 / Y 100 mm</span></div>
+ <p>電源再投入後、メーカーの手順で原点復帰した実際の (0,0) から、確認済みの内向きX＋・Y＋方向に無照射で移動します。USB接続だけでは動きません。材料を置く前に実行してください。</p>
+ <div id="camInitialGate" class="cam-jog-gate" role="status">USB接続・自動診断を行ってください。</div>
+ <label class="cam-check"><input type="checkbox" id="camInitialSafe" disabled> 今回の原点復帰を実機で確認し、ヘッドが実際の原点にあり、X＋・Y＋がそれぞれ加工範囲の内側へ進むことを実機で確認済みです。原点から (100,100) までのX・Y方向の経路に障害物がなく、材料・治具・可燃物を撤去、カバーを閉じ、説明書に従った待機表示とLaser表示灯の消灯を確認しました。教員が本体を監視し、物理停止をすぐ行えます。</label>
+ <button id="camInitialMove" type="button" class="cam-direct-button" disabled>初期位置（100,100）へ移動</button>
+ <div class="cam-readout" id="camInitialResult" role="status">未実行・照射なし</div>
+ <button id="camInitialStop" class="cam-stop" type="button" disabled>■ 停止要求</button>
+ <p>表示灯が見えない、原点や方向が不明な場合は実行しないでください。異常時は本体の物理停止を優先します。画面の停止要求は補助です。</p>
+ </div>
+ <h3>無照射・1mm移動テスト</h3>
  <p>機器情報を取得し、GRBL 1.1系・Idle・位置・保護設定が確認できた場合のみ有効になります。ソフトリミットOFF・ハードリミットON・原点復帰ONの場合は各方向1回の無照射診断のみです。加工位置の原点設定や本体設定の変更は行いません。</p>
  <div id="camJogGate" class="cam-jog-gate" role="status">USB接続・自動診断を行ってください。</div>
  <label class="cam-check"><input type="checkbox" id="camJogSafe"> 取扱説明書に従った原点復帰を確認済み。カバーは閉じ、ヘッドの四方20mm以上が空いており、治具・材料との干渉がなく、教員が立ち会い本体の物理停止手段をすぐ使える状態です。</label>
@@ -892,6 +903,11 @@ function save(dry){
 el('camFrame').onclick=()=>save(true);el('camGcode').onclick=()=>save(false);
 const keys=['camJogXP','camJogXM','camJogYP','camJogYM'];
 const diagnosticJogUsed=new Set();
+let initialBusy=false;
+const INITIAL_TARGET=100;
+const INITIAL_STEP=20;
+const INITIAL_SPEED=300;
+const clearInitialSafety=()=>{el('camInitialSafe').checked=false};
 const observedHardLimitProfile=()=>diag[20]===0&&diag[21]===1&&diag[22]===1;
 // The known A1 reports A:S at Idle even on the accepted M5/S0 state.
 // This remains an unverified accessory report, NOT proof of physical laser-off.
@@ -943,8 +959,53 @@ function gateReason(st=statusReport,kind="direct"){
  const pos=diagnostic?st.mpos:positionOf(st);if(!pos||!Number.isFinite(pos[0])||!Number.isFinite(pos[1]))return diagnostic?'1mm診断には実機からの明示的な MPos が必要です。':'機械座標が取得できません。';
  // In the hard-limit-only profile, keep a larger margin on all four sides.
  const margin=diagnostic?20:10;
- if(Math.abs(pos[0])<margin||Math.abs(pos[0])>diag[130]-margin||Math.abs(pos[1])<margin||Math.abs(pos[1])>diag[131]-margin)return '原点・端付近のため移動テストをロックしました。取扱説明書に沿った操作で安全な中央付近に位置を確認し、情報を再取得してください。';
+ if(Math.abs(pos[0])<margin||Math.abs(pos[0])>diag[130]-margin||Math.abs(pos[1])<margin||Math.abs(pos[1])>diag[131]-margin)return '原点・端付近のため1mm移動テストをロックしました。実際の原点 (0,0) では上の初期位置移動を使用できます（安全条件を確認）。';
  return '';
+}
+function initialAt(pos,x,y,tol=.05){return Array.isArray(pos)&&pos.length===3&&pos.every(Number.isFinite)&&Math.abs(pos[0]-x)<=tol&&Math.abs(pos[1]-y)<=tol}
+function initialGate(st=statusReport){
+ if(!port||closing||!writer)return 'USB接続・自動診断を行ってください。';
+ if(fault)return '通信または停止異常。本体を停止確認後、再接続してください。';
+ if(!diag.queried||!diag.scanDone)return '機器情報の診断を待ってください。';
+ if(num('camBaud')!==115200||!exactA1DiagnosticProfile())return '確認済みFalcon A1の機器設定・ファームウェアに一致しません。';
+ if(diag.scanIssue&&!a1LimitedJog())return '停止状態の診断が未確認です。';
+ if(!laserOff(modalReport))return 'M5・S0の停止モードを確認できません。';
+ if(!st||st.state!=='Idle'||st.pins||st.feed!==0||st.spindle!==0||!st.mpos||st.mpos.length!==3||!st.mpos.every(Number.isFinite))return '待機・出力ゼロ・機械座標を確認してください。';
+ if(st.accessory&&!(a1LimitedJog()&&st.accessory==='S'&&st.hasOverride))return '付属装置状態を確認できません。';
+ if(initialAt(st.mpos,INITIAL_TARGET,INITIAL_TARGET,.15))return 'すでに初期位置（100,100）です。';
+ if(!initialAt(st.mpos,0,0))return '機械座標 (0,0) の原点からのみ実行できます。原点復帰を確認してください。';
+ return '';
+}
+// Fixed inward route only. Each axis begins with a 1mm move, then short segments.
+// This is not a general-purpose jog or a powered processing route.
+function initialRoute(start){
+ if(!initialAt(start,0,0))throw Error('原点座標が一致しません');
+ const out=[];let x=0,y=0;
+ const add=(axis,next,feed)=>{if(axis===0)x=next;else y=next;out.push({axis,target:[x,y,start[2]],code:'$J=G90 G21 G53 '+(axis===0?'X':'Y')+next+' F'+feed})};
+ add(0,1,60);add(1,1,60);
+ for(const axis of [0,1]){
+  let v=1;
+  while(v<INITIAL_TARGET){v=Math.min(INITIAL_TARGET,v+INITIAL_STEP);add(axis,v,INITIAL_SPEED)}
+ }
+ return out;
+}
+function initialSegmentState(st,before,step,limitedA1){
+ if(!st||!['Idle','Jog'].includes(st.state)||st.pins||st.spindle!==0||!Number.isFinite(st.feed)||st.feed<0||!st.mpos||st.mpos.length!==3||!st.mpos.every(Number.isFinite))throw Error('移動中の無照射・入力ピン・機械状態を確認できません');
+ const a=step.axis,b=1-a,p=st.mpos,t=step.target;
+ if(Math.abs(p[2]-before[2])>.05||Math.abs(p[b]-t[b])>.15||p[a]<before[a]-.15||p[a]>t[a]+.15||p[0]<-.15||p[1]<-.15||p[0]>INITIAL_TARGET+.15||p[1]>INITIAL_TARGET+.15)throw Error('移動中の座標が予定経路外です');
+ const reached=st.state==='Idle'&&initialAt(p,t[0],t[1],.15)&&st.feed===0;
+ if(st.accessory&&!(reached&&limitedA1&&st.accessory==='S'&&st.hasOverride))throw Error('移動中に付属装置の状態異常を検出しました');
+ return reached;
+}
+function displayInitial(){
+ const why=initialGate(),blocked=busy||motion||stopping||connecting||closing;
+ const b=el('camInitialGate');
+ b.textContent=initialBusy?'初期位置に移動中。表示灯・実機を監視してください。':why||'機械座標 (0,0) を取得。実際の原点・進行方向・安全を確認してください。';
+ b.classList.toggle('ready',!why&&!blocked);
+ el('camInitialSafe').disabled=!!why||blocked;
+ el('camInitialMove').disabled=!!why||blocked||!el('camInitialSafe').checked;
+ el('camInitialStop').disabled=!port||!writer||stopping||!initialBusy;
+ if(fault||!port||why||blocked)clearInitialSafety();
 }
 function displayDiagnostics(){
  const p=positionOf(statusReport);
@@ -975,16 +1036,17 @@ function serialUI(){
  el('camBaud').disabled=!!port||connecting||closing;
  for(const id of ['camBedSize','camX','camY','camPitch','camCenter','camFeed','camPower','camPasses','camSmax','camMode','camOriginOk','camSafetyOk','camSettingsOk','camWoodName','camCutFeed','camCutPower','camCouponCheck','camWoodVerified'])el(id).disabled=busy||motion||stopping||directBusy;
  el('camDeviceInfo').textContent=!supported?'Web Serialが利用できません。Chrome / Edgeやブラウザの管理設定を確認してください。':Object.keys(reported).length?['状態: '+(reported.status??'不明'),'最大S値 ($30): '+(reported.smax??'未受信'),'レーザーモード ($32): '+(reported.mode??'未受信')].join(' / '):'機器設定はまだ未確認です。';
- displayDiagnostics();updateButtons();directUI();
+ displayDiagnostics();displayInitial();updateButtons();directUI();
 }
 function settle(error,value){if(!reply)return;const r=reply;reply=null;clearTimeout(r.timer);error?r.reject(error):r.resolve(value)}
 function receive(line){
  appendLog('受信: '+line);
  const setting=line.match(/^\$(\d+)=(-?\d+(?:\.\d+)?)(?:\s.*)?$/);
- if(setting){const n=Number(setting[1]),v=Number(setting[2]);if(directBusy){fault=true;settle(Error('加工中に予期しない設定応答を受信'));clearDirect(true)}else if(Number.isFinite(v))diag[n]=v}
+ if(setting){const n=Number(setting[1]),v=Number(setting[2]);if(directBusy||initialBusy){fault=true;settle(Error('加工中に予期しない設定応答を受信'));clearDirect(true)}else if(Number.isFinite(v))diag[n]=v}
  const ver=line.match(/^\[VER:([^\]]+)\]$/i)||line.match(/^Grbl\s+([^\s]+).*$/i);
- if(ver){diag.ver=ver[1].slice(0,80);if(directBusy&&/^Grbl\s/i.test(line)){fault=true;settle(Error('機器再起動'));clearDirect(true)}}
+ if(ver){diag.ver=ver[1].slice(0,80);if((directBusy||initialBusy)&&/^Grbl\s/i.test(line)){fault=true;settle(Error('機器再起動'));clearDirect(true)}}
  const cv=line.match(/^\[software versions:\s*(CV40-MASTER-Release[^\]]*)\]$/i);if(cv)diag.cvVersion=cv[1].slice(0,100);
+ if(initialBusy&&/^usb connect succeed$/i.test(line)){fault=true;settle(Error('機器再接続'));clearDirect(true)}
  const modal=line.match(/^\[GC:(.*)\]$/);
  if(modal)modalReport=modal[1];
  const st=parseStatus(line);
@@ -1027,11 +1089,11 @@ async function disconnect(){
  commandEpoch++;closing=true;settle(Error('切断'));serialUI();const p=port;
  try{if(reader)await reader.cancel();if(readTask)await readTask;if(writer){try{writer.releaseLock()}catch(e){}writer=null}await p.close();appendLog('切断しました')}
  catch(e){appendLog('切断時のエラー: '+e.message)}
- finally{port=null;readTask=null;reader=null;closing=false;querying=false;busy=false;motion=false;stopping=false;reported={};diag={};statusReport=null;modalReport=null;clearDirect(true);el('camDirectAxes').checked=false;el('camDirectSafe').checked=false;el('camJogSafe').checked=false;invalidate(['camSettingsOk']);serialUI()}
+ finally{port=null;readTask=null;reader=null;closing=false;querying=false;busy=false;motion=false;stopping=false;reported={};diag={};statusReport=null;modalReport=null;clearInitialSafety();clearDirect(true);el('camDirectAxes').checked=false;el('camDirectSafe').checked=false;el('camJogSafe').checked=false;invalidate(['camSettingsOk']);serialUI()}
 }
 el('camConnect').onclick=async()=>{
  if(connecting||port||closing||typeof navigator==='undefined'||!navigator.serial)return;
- connecting=true;clearA1Indicator();diagnosticJogUsed.clear();el('camJogPositionResult').textContent='移動位置：未確認';reported={};diag={};statusReport=null;modalReport=null;fault=false;stopRequested=false;clearDirect(true);el('camDirectAxes').checked=false;el('camDirectSafe').checked=false;el('camJogSafe').checked=false;logLines=[];el('camLog').textContent='';el('camSmax').value='';el('camMode').value='';invalidate(['camSettingsOk']);serialUI();let requested;const token=generation;
+ connecting=true;clearA1Indicator();clearInitialSafety();el('camInitialResult').textContent='未実行・照射なし';diagnosticJogUsed.clear();el('camJogPositionResult').textContent='移動位置：未確認';reported={};diag={};statusReport=null;modalReport=null;fault=false;stopRequested=false;clearDirect(true);el('camDirectAxes').checked=false;el('camDirectSafe').checked=false;el('camJogSafe').checked=false;logLines=[];el('camLog').textContent='';el('camSmax').value='';el('camMode').value='';invalidate(['camSettingsOk']);serialUI();let requested;const token=generation;
  try{
   requested=await navigator.serial.requestPort();if(token!==generation||!dlg.open)return;
   await requested.open({baudRate:num('camBaud')});if(token!==generation||!dlg.open){await requested.close();return}
@@ -1043,7 +1105,7 @@ el('camConnect').onclick=async()=>{
 el('camDisconnect').onclick=disconnect;
 async function queryDevice(){
  if(!port||closing||busy||fault)return;
- busy=true;querying=true;clearA1Indicator();clearDirect(true);el('camDirectAxes').checked=false;el('camDirectSafe').checked=false;diag={};statusReport=null;modalReport=null;el('camJogSafe').checked=false;serialUI();const epoch=++commandEpoch;
+ busy=true;querying=true;clearA1Indicator();clearInitialSafety();clearDirect(true);el('camDirectAxes').checked=false;el('camDirectSafe').checked=false;diag={};statusReport=null;modalReport=null;el('camJogSafe').checked=false;serialUI();const epoch=++commandEpoch;
  let stage='接続安定待ち';
  const alive=()=>{if(epoch!==commandEpoch||!port||closing||fault||document.hidden||!dlg.open)throw Error('中止しました')};
  try{
@@ -1078,7 +1140,7 @@ function laserOff(modal){if(!modal)return false;const words=modal.split(/\s+/);r
 const sameXY=(a,b)=>a&&b&&a.slice(0,2).every(Number.isFinite)&&b.slice(0,2).every(Number.isFinite)&&Math.abs(a[0]-b[0])<=.15&&Math.abs(a[1]-b[1])<=.15;
 // Diagnostic never sends movement, output commands, configuration writes, or resets.
 async function scanReadOnly(initial,modal,readStatus,alive){
- const mismatch='M5・S0・報告出力ゼロを確認。A:Sあり（物理的な無照射は未確認）。全経路・直接加工はロック中。';
+ const mismatch='M5・S0・報告出力ゼロを確認。A:Sあり（物理的な無照射は未確認）。加工の全経路・直接加工はロック中。';
  if(!laserOff(modal))return {issue:'停止モード（M5・S0）を確認できません。移動・直接加工はロック中です。'};
  const expected=initial?.mpos;
  if(!expected)return {issue:'実機の機械座標を確認できません。移動・直接加工はロック中です。'};
@@ -1117,7 +1179,7 @@ async function verifyOffOnly(){
 el('camOffVerify').onclick=verifyOffOnly;
 async function stopJog(){
  if(!writer||!port||stopping)return;
- stopRequested=true;fault=true;commandEpoch++;stopping=true;el('camJogSafe').checked=false;clearA1Indicator();clearDirect(true);el('camDirectSafe').checked=false;el('camDirectAxes').checked=false;
+ stopRequested=true;fault=true;commandEpoch++;stopping=true;clearInitialSafety();el('camJogSafe').checked=false;clearA1Indicator();clearDirect(true);el('camDirectSafe').checked=false;el('camDirectAxes').checked=false;
  settle(Error('停止要求'));serialUI();
  noteJog('停止要求を送っています。実際の停止は本体で確認してください。');if(directBusy)noteDirect('加工停止要求中。直ちに実機を確認してください。');
  try{
@@ -1129,6 +1191,44 @@ async function stopJog(){
  finally{stopping=false;serialUI()}
 }
 el('camJogStop').onclick=stopJog;
+el('camInitialSafe').addEventListener('change',serialUI);
+async function moveInitial(){
+ if(busy||motion||stopping||!dlg.open||document.hidden||!el('camInitialSafe').checked||initialGate())return;
+ const limitedA1=a1LimitedJog(),ep=++commandEpoch;
+ stopRequested=false;busy=true;initialBusy=true;clearInitialSafety();clearDirect(true);el('camDirectAxes').checked=false;el('camDirectSafe').checked=false;el('camJogSafe').checked=false;clearA1Indicator();serialUI();
+ const result=msg=>{el('camInitialResult').textContent=msg;appendLog('初期位置: '+msg)};
+ const alive=()=>{if(ep!==commandEpoch||!port||closing||fault||stopRequested||!dlg.open||document.hidden||!exactA1DiagnosticProfile()||a1LimitedJog()!==limitedA1)throw Error('初期位置移動を中止しました')};
+ try{
+  result('現在の原点と停止応答を再確認中…');alive();let st=await queryStatus();alive();let why=initialGate(st);if(why)throw Error(why);
+  st=await verifyIdleOff(st.mpos,alive,limitedA1);alive();why=initialGate(st);if(why)throw Error(why);
+  const route=initialRoute(st.mpos);
+  for(let i=0;i<route.length;i++){
+   alive();const step=route[i],before=st.mpos;
+   if(!sameXY(before,i===0?[0,0]:route[i-1].target)||Math.abs(before[2]-step.target[2])>.05)throw Error('開始位置が予定経路と一致しません');
+   result('移動中 '+(i+1)+' / '+route.length+'： X '+step.target[0]+' / Y '+step.target[1]+' mm');
+   motion=true;serialUI();alive();await sendLine(step.code);alive();
+   let end=null;
+   for(let j=0;j<40;j++){
+    await wait(200);alive();const now=await queryStatus();alive();
+    if(initialSegmentState(now,before,step,limitedA1)){end=now;break}
+   }
+   if(!end)throw Error('予定位置への到達を確認できません');
+   st=await verifyIdleOff(end.mpos,alive,limitedA1);alive();
+   // No next segment without a fresh Idle, zero output, and modal stop report.
+   if(!initialAt(st.mpos,step.target[0],step.target[1],.15))throw Error('停止後の位置不一致');
+  }
+  if(!initialAt(st.mpos,INITIAL_TARGET,INITIAL_TARGET,.15))throw Error('初期位置の確認に失敗しました');
+  result('初期位置到達：X '+st.mpos[0].toFixed(3)+' / Y '+st.mpos[1].toFixed(3)+' mm。表示灯の消灯と実機位置を確認してください。');
+  el('camJogPositionResult').textContent='移動位置：初期位置 (100,100) 到達応答確認済み';
+  noteJog('必要に応じて1mm移動テストを行えます。直接加工の保護条件は変更していません。');
+ }catch(e){
+  fault=true;diag.jogError=e.message;
+  if(motion&&!stopRequested)await stopJog();
+  result('移動中止：'+e.message+'。本体の停止状態を確認してください。自動再開しません。');
+ }finally{initialBusy=false;motion=false;busy=false;clearInitialSafety();serialUI()}
+}
+el('camInitialMove').onclick=moveInitial;
+el('camInitialStop').onclick=stopJog;
 async function jog(id){
  const action=fixedJog[id],diagnostic=observedHardLimitProfile(),limitedA1=a1LimitedJog();if(!action||busy||motion||stopping||!el('camJogSafe').checked||gateReason(statusReport,'jog')||(diagnostic&&diagnosticJogUsed.has(id))||(limitedA1&&!a1IndicatorChecked()))return;
  busy=true;motion=false;stopRequested=false;clearDirect();el('camDirectAxes').checked=false;const epoch=++commandEpoch;el('camJogSafe').checked=false;clearA1Indicator();serialUI();
@@ -1421,7 +1521,7 @@ el('camDirectVisual').addEventListener('change',directUI);
 el('camDirectDry').onclick=()=>directRun(true);
 el('camDirectStart').onclick=()=>directRun(false);
 el('camDirectStop').onclick=stopJog;
-window.addEventListener('beforeunload',e=>{if(directBusy){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{if(directBusy||initialBusy||motion){e.preventDefault();e.returnValue=''}});
 
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&(motion||busy)&&port)stopJog()});
 if(typeof navigator!=='undefined'&&navigator.serial?.addEventListener)navigator.serial.addEventListener('disconnect',e=>{if(e.target===port||e.port===port){fault=true;commandEpoch++;settle(Error('USB切断'));noteJog('USB切断。実際の停止を本体で確認してください。');if(directBusy)noteDirect('USB切断：本体の物理停止手段を使用してください。');disconnect()}});
