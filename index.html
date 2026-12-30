@@ -259,7 +259,9 @@ dialog{border:1px solid #cbded7;border-radius:14px;color:var(--text);width:min(5
  <div id="camJogGate" class="cam-jog-gate" role="status">まず「機器情報を取得」を押してください。</div>
  <label class="cam-check"><input type="checkbox" id="camJogSafe"> 取扱説明書に従った原点復帰を確認済み。カバーは閉じ、ヘッドの四方20mm以上が空いており、治具・材料との干渉がなく、教員が立ち会い本体の物理停止手段をすぐ使える状態です。</label>
  <div class="cam-jog-grid"><span></span><button id="camJogYP" type="button" disabled>Y ＋ 1mm</button><span></span><button id="camJogXM" type="button" disabled>X − 1mm</button><span class="cam-jog-center">1 mm</span><button id="camJogXP" type="button" disabled>X ＋ 1mm</button><span></span><button id="camJogYM" type="button" disabled>Y − 1mm</button><span></span></div>
+ <button id="camOffVerify" type="button" class="full" disabled>照射停止を再確認（無移動）</button>
  <button id="camJogStop" class="cam-stop" type="button" disabled>■ 停止要求</button>
+ <div id="camJogPositionResult" class="cam-readout" role="status">移動位置：未確認</div>
  <p id="camJogResult" role="status">移動はまだ行っていません。ボタンの連打・自動繰り返しはできません。</p>
  <p>画面の停止は補助機能です。異常・発光・衝突のおそれがある場合は、直ちに本体の物理停止手段を使用してください。本機のファームウェアでの移動・停止は未検証です。</p></section>
  <section class="cam-section" id="camEngrave"><h3 id="camEngraveTitle">4. 彫刻設定</h3><p id="camEngraveHint">材料用の確認済みの条件を入力。初期の速度と出力は未設定です。</p>
@@ -901,29 +903,32 @@ function noteJog(msg){el('camJogResult').textContent=msg}
 function positionOf(st){if(!st)return null;if(st.mpos)return st.mpos;if(st.wpos&&st.wco)return st.wpos.map((v,i)=>v+st.wco[i]);return null}
 function parseStatus(s){
  const m=s.match(/^<([^|>]+)([^>]*)>$/);if(!m)return null;
- const d={state:m[1],time:Date.now(),mpos:null,wpos:null,wco:null,pins:'',accessory:''};
+ const d={state:m[1],time:Date.now(),mpos:null,wpos:null,wco:null,pins:'',accessory:'',hasOverride:false};
  for(const field of m[2].split('|')){
   const i=field.indexOf(':');if(i<0)continue;const k=field.slice(0,i),v=field.slice(i+1);
   if(['MPos','WPos','WCO'].includes(k)){
    const a=v.split(',').map(x=>x.trim()===''?NaN:Number(x));if(a.length>=2&&a.every(Number.isFinite))d[k.toLowerCase()]=a;
-  }else if(k==='Pn')d.pins=v;else if(k==='A')d.accessory=v;else if(k==='FS'){const a=v.split(',').map(Number);if(a.length===2&&a.every(Number.isFinite)){d.feed=a[0];d.spindle=a[1]}}
+  }else if(k==='Pn')d.pins=v;else if(k==='A')d.accessory=v;else if(k==='Ov')d.hasOverride=/^\d+,\d+,\d+$/.test(v);else if(k==='FS'){const a=v.split(',').map(Number);if(a.length===2&&a.every(Number.isFinite)){d.feed=a[0];d.spindle=a[1]}}
  }
  return d;
 }
 function gateReason(st=statusReport,kind="direct"){
  if(!port||closing||!writer)return '未接続です。';
- if(fault)return diag.readError?'機器情報の読取り失敗：'+diag.readError+'。本体停止・他の加工ソフト終了後にUSBを切断・再接続してください。':'通信または停止異常。実機を確認し、停止後に再接続してください。';
+ if(fault)return diag.readError?'機器情報の読取り失敗：'+diag.readError+'。本体停止・他の加工ソフト終了後にUSBを切断・再接続してください。':diag.jogError?'診断中止：'+diag.jogError+'。実機の停止と無照射を確認してください。':'通信または停止異常。実機を確認し、停止後に再接続してください。';
  if(!diag.queried)return '機器情報を取得してください。';
  if(num('camBaud')!==115200)return '確認済みの115200 baudで接続してください。';
  if(!/^1\.1(?:[a-z]|[.:\s]|$)/i.test(diag.ver||''))return 'GRBL 1.1系を確認できません。移動は許可されません。';
  if(diag[130]!==381||diag[131]!==305||diag[23]!==3||diag[30]!==1000||diag[32]!==1)return '確認済みのFalcon A1実機設定と一致しません。移動は許可されません。';
  if(diag[13]!==0)return '座標単位がmmであることを確認できません。';
- const diagnostic=kind==='jog'&&observedHardLimitProfile();
+ const diagnostic=(kind==='jog'||kind==='off')&&observedHardLimitProfile();
  // A separate, bounded, laser-off diagnostic is the only exception for the observed profile.
  // All full-path motion, including dry-run, still requires soft limits.
  if(diag[22]!==1)return '原点復帰設定 ($22=1) が確認できません。設定は変更しないでください。';
  if(diag[20]!==1&&!diagnostic)return observedHardLimitProfile()?'ソフトリミットOFF ($20=0)。1mm無照射診断のみ対応し、全経路・直接加工はロックしています。本体設定は変更しないでください。':'可動範囲の保護設定が未確認です。本体設定は変更しないでください。';
- if(!st||st.state!=='Idle'||st.pins||st.accessory||(Number.isFinite(st.spindle)&&st.spindle!==0))return '待機状態・入力ピン・照射・付属装置の状態を確認してください。';
+ if(!st||st.state!=='Idle'||st.pins||(Number.isFinite(st.spindle)&&st.spindle!==0))return '待機状態・入力ピン・照射・付属装置の状態を確認してください。';
+ // An explicit stop-only operation may handle a stale/ambiguous S/C flag, never a motion.
+ if(kind==='off'){if(st.feed!==0||st.spindle!==0||!st.mpos||st.accessory&&!/^[SC]$/.test(st.accessory))return '安全な停止状態と機械座標を確認してください。';}
+ else if(st.accessory)return '付属装置状態 A:'+st.accessory+' を検出。照射停止を再確認してください。';
  const pos=diagnostic?st.mpos:positionOf(st);if(!pos||!Number.isFinite(pos[0])||!Number.isFinite(pos[1]))return diagnostic?'1mm診断には実機からの明示的な MPos が必要です。':'機械座標が取得できません。';
  // In the hard-limit-only profile, keep a larger margin on all four sides.
  const margin=diagnostic?20:10;
@@ -942,6 +947,7 @@ function displayDiagnostics(){
  const disabled=!!reason||busy||motion||stopping||!el('camJogSafe').checked;
  keys.forEach(id=>el(id).disabled=disabled||(diagnostic&&diagnosticJogUsed.has(id)));
  el('camJogStop').disabled=!port||!writer||stopping;
+ el('camOffVerify').disabled=busy||motion||stopping||!el('camJogSafe').checked||!!gateReason(statusReport,'off');
  el('camJogSafe').disabled=busy||motion||stopping;
 }
 function serialUI(){
@@ -1009,7 +1015,7 @@ async function disconnect(){
 }
 el('camConnect').onclick=async()=>{
  if(connecting||port||closing||typeof navigator==='undefined'||!navigator.serial)return;
- connecting=true;diagnosticJogUsed.clear();reported={};diag={};statusReport=null;modalReport=null;fault=false;stopRequested=false;clearDirect(true);el('camDirectAxes').checked=false;el('camDirectSafe').checked=false;el('camJogSafe').checked=false;logLines=[];el('camLog').textContent='';el('camSmax').value='';el('camMode').value='';invalidate(['camSettingsOk']);serialUI();let requested;const token=generation;
+ connecting=true;diagnosticJogUsed.clear();el('camJogPositionResult').textContent='移動位置：未確認';reported={};diag={};statusReport=null;modalReport=null;fault=false;stopRequested=false;clearDirect(true);el('camDirectAxes').checked=false;el('camDirectSafe').checked=false;el('camJogSafe').checked=false;logLines=[];el('camLog').textContent='';el('camSmax').value='';el('camMode').value='';invalidate(['camSettingsOk']);serialUI();let requested;const token=generation;
  try{
   requested=await navigator.serial.requestPort();if(token!==generation||!dlg.open)return;
   await requested.open({baudRate:num('camBaud')});if(token!==generation||!dlg.open){await requested.close();return}
@@ -1047,6 +1053,30 @@ el('camRead').onclick=()=>{if(!busy&&!fault&&port)queryTask=queryDevice()};
 el('camCopyLog').onclick=()=>download(logLines.join('\n')+'\n','FalconA1_通信ログ.txt','text/plain');
 el('camJogSafe').addEventListener('change',serialUI);
 function laserOff(modal){if(!modal)return false;const words=modal.split(/\s+/);return words.includes('M5')&&words.some(w=>/^S0(?:\.0+)?$/.test(w))&&!words.includes('M3')&&!words.includes('M4')}
+// Accessory A: is only reported alongside Ov: periodically. Its absence on a
+// status packet without Ov is not proof of OFF. Require fresh modal + Ov/FS.
+const sameXY=(a,b)=>a&&b&&a.slice(0,2).every(Number.isFinite)&&b.slice(0,2).every(Number.isFinite)&&Math.abs(a[0]-b[0])<=.15&&Math.abs(a[1]-b[1])<=.15;
+async function verifyIdleOff(expected,alive){
+ alive();await sendLine('M5 S0');alive();modalReport=null;await sendLine('$G');alive();
+ if(!laserOff(modalReport))throw Error('照射停止 M5・S0 の応答を確認できません');
+ for(let i=0;i<32;i++){
+  await wait(220);alive();const st=await queryStatus();alive();
+  if(!st||st.state!=='Idle'||st.pins||st.feed!==0||st.spindle!==0||!sameXY(st.mpos,expected))throw Error('照射停止の再確認中に状態・出力・座標が変化しました');
+  if(st.accessory)throw Error('M5・S0後も A:'+st.accessory+' が残っています。照射停止を確認できません');
+  if(st.hasOverride){appendLog('確認: M5/S0 + Idle + FS:0,0 + Ov（A:なし）');return st;}
+ }
+ throw Error('照射停止確認に必要な Ov 状態報告が未受信です');
+}
+async function verifyOffOnly(){
+ if(busy||motion||stopping||!el('camJogSafe').checked||gateReason(statusReport,'off'))return;
+ busy=true;stopRequested=false;clearDirect();el('camDirectAxes').checked=false;el('camJogSafe').checked=false;const epoch=++commandEpoch;serialUI();
+ const alive=()=>{if(!port||closing||fault||stopRequested||epoch!==commandEpoch||!dlg.open||document.hidden)throw Error('操作を中止しました')};
+ try{noteJog('照射停止を再確認中（移動なし）…');alive();const st=await queryStatus();alive();const why=gateReason(st,'off');if(why)throw Error(why);await verifyIdleOff(st.mpos,alive);
+  noteJog('照射停止の制御応答を確認しました（移動なし）。実際の無照射を目視確認してください。');
+ }catch(e){fault=true;diag.jogError=e.message;appendLog('照射停止確認中止: '+e.message);noteJog('照射停止を確認できません：'+e.message+'。本体の停止状態を確認してください。')}
+ finally{busy=false;el('camJogSafe').checked=false;serialUI()}
+}
+el('camOffVerify').onclick=verifyOffOnly;
 async function stopJog(){
  if(!writer||!port||stopping)return;
  stopRequested=true;fault=true;commandEpoch++;stopping=true;el('camJogSafe').checked=false;clearDirect(true);el('camDirectSafe').checked=false;el('camDirectAxes').checked=false;
@@ -1068,9 +1098,7 @@ async function jog(id){
  try{
   noteJog('現在位置と待機状態を再確認中…');alive();let st=await queryStatus();alive();let reason=gateReason(st,'jog');if(reason)throw Error(reason);
   // Explicit laser-off only. Never transmit any M3/M4 or positive S value.
-  await sendLine('M5 S0');alive();modalReport=null;await sendLine('$G');alive();
-  if(!laserOff(modalReport))throw Error('M5・S0を確認できません。移動は行いません');
-  st=await queryStatus();alive();reason=gateReason(st,'jog');if(reason)throw Error(reason);
+  st=await verifyIdleOff(st.mpos,alive);alive();reason=gateReason(st,'jog');if(reason)throw Error(reason);
   const before=diagnostic?st.mpos:positionOf(st);const target=before.slice();target[action.axis]+=action.delta;
   const margin=diagnostic?20:8;
   if(Math.abs(target[0])<margin||Math.abs(target[0])>diag[130]-margin||Math.abs(target[1])<margin||Math.abs(target[1])>diag[131]-margin||Math.sign(target[0])!==Math.sign(before[0])||Math.sign(target[1])!==Math.sign(before[1]))throw Error('移動先が安全マージン外です');
@@ -1079,15 +1107,23 @@ async function jog(id){
   motion=true;serialUI();alive();await sendLine(action.code);alive();
   let after=null;
   for(let i=0;i<16;i++){await wait(200);alive();const now=await queryStatus();alive();
-   if(now.pins||now.accessory||(Number.isFinite(now.spindle)&&now.spindle!==0))throw Error('無照射・保護状態を確認できません');
+   const reached=now.state==='Idle'&&sameXY(now.mpos,target);
+   if(now.pins||now.spindle!==0||now.accessory&&!(reached&&now.feed===0&&/^[SC]$/.test(now.accessory)))throw Error('無照射・保護状態を確認できません');
+   // If the reported end point is reached and FS is zero, stop-only verification
+   // below resolves the ambiguous A:S/C. No additional movement is permitted here.
    if(diagnostic){const pp=now.mpos;if(!pp||!pp.slice(0,2).every(Number.isFinite)||Math.abs(pp[action.axis]-before[action.axis])>1.2||Math.abs(pp[1-action.axis]-before[1-action.axis])>.15)throw Error('1mm診断の位置応答が想定外です');}
    if(now.state==='Idle'){after=diagnostic?now.mpos:positionOf(now);if(after&&Math.abs(after[action.axis]-target[action.axis])<=.15&&Math.abs(after[1-action.axis]-before[1-action.axis])<=.15)break;after=null}
    else if(now.state!=='Jog')throw Error('想定外の状態 '+now.state);
   }
-  if(!after)throw Error('1mm移動の完了位置を確認できません');if(action.delta===1&&!diagnostic)jogAxes[action.axis]=true;
-  noteJog('完了位置を取得しました。\n前: '+before.slice(0,2).join(', ')+' / 後: '+after.slice(0,2).join(', ')+' mm。実際の方向・無照射を目視で確認してください。');
+  if(!after)throw Error('1mm移動の完了位置を確認できません');
+  const posMsg='位置応答：前 '+before.slice(0,2).join(', ')+' / 後 '+after.slice(0,2).join(', ')+' mm（目標位置・Idleを確認）';
+  el('camJogPositionResult').textContent=posMsg;appendLog(posMsg);
+  noteJog('位置は確認済みです。照射停止の制御応答を再確認しています…');
+  await verifyIdleOff(after,alive);alive();
+  if(action.delta===1&&!diagnostic)jogAxes[action.axis]=true;
+  noteJog('移動完了位置・照射停止の制御応答を確認しました。実際の方向・無照射を目視で確認してください。');
  }catch(e){
-  fault=true;if(motion&&!stopRequested){await stopJog();noteJog('移動の確認失敗: '+e.message+'。停止要求を送りましたが、実際の停止は本体で確認してください。')}
+  fault=true;diag.jogError=e.message;appendLog('診断中止: '+e.message);if(motion&&!stopRequested){await stopJog();noteJog('診断の確認失敗: '+e.message+'。停止要求を送りましたが、実際の停止は本体で確認してください。')}
   else if(!stopRequested)noteJog('移動中止: '+e.message+'。実機の状態を確認してください。');
  }
  finally{motion=false;busy=false;el('camJogSafe').checked=false;serialUI()}
