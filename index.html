@@ -186,7 +186,7 @@ dialog{border:1px solid #cbded7;border-radius:14px;color:var(--text);width:min(5
    <p>番号と緑の点線は確認専用です。加工画像に含めません。寸法変更・縮小・回転は自動で行いません。</p>
    <div class="batch-actions"><button id="batchPng">表示中の版をPNG保存</button><button id="batchSvg">実寸SVG保存</button><button id="batchZip" class="primary">全ての版をZIPで出力</button><button id="batchHolder" style="grid-column:1/-1">全員分の持ち手も設計・出力</button></div>
    <div id="batchMsg" role="status" aria-live="polite"></div>
-   <div class="batch-notice"><b>一括加工は加工ソフトへの画像出力です。</b> Falcon A1の直接加工試験（USB）は従来どおり1作品・30×30mm以内です。複数作品を直接照射する機能は未実機検証のため無効です。加工前に実寸、材料適合、排気、加工位置と条件を確認してください。</div>
+   <div class="batch-notice"><b>一括加工は加工ソフトへの画像出力です。</b> ZIPには実寸の連携用SVGも同梱します。 Falcon A1の直接加工試験（USB）は従来どおり1作品・30×30mm以内です。複数作品を直接照射する機能は未実機検証のため無効です。加工前に実寸、材料適合、排気、加工位置と条件を確認してください。</div>
   </div>
  </div>
 </dialog>
@@ -222,7 +222,7 @@ dialog{border:1px solid #cbded7;border-radius:14px;color:var(--text);width:min(5
    <div class="batch-pages"><button id="holderPrev">← 前の板</button><b id="holderPage">0 / 0</b><button id="holderNext">次の板 →</button></div>
    <p>番号・A〜E・外周枠は確認専用です。切断SVGには含めません。A/Bは同じ形、C/Dは上下逆の切込み、Eは印影用の化粧板です。</p>
    <label class="cam-check"><input id="holderIncludeRubber" type="checkbox" checked> ゴム版の彫刻画像もセットに同梱</label>
-   <div class="holder-buttonbar"><button id="holderMark">この板の印影PNG</button><button id="holderCut">この板の切断SVG</button><button id="holderZip" class="primary">加工セットZIPを出力</button></div>
+   <div class="holder-buttonbar"><button id="holderMark">この板の印影PNG</button><button id="holderCut">この板の切断SVG</button><button id="holderZip" class="primary">加工セットZIPを出力</button></div><button id="holderCombined" class="full primary" style="margin-top:8px">印影・切断を1枚のSVGにまとめる</button><p>LightBurn等への連携用。印影画像・青（穴）・赤（外周）の3工程を一度に読み込めます。加工条件と順番は制御ソフトで必ず設定してください。</p>
    <div class="holder-panel" style="margin-top:12px;background:#f2f7f3">
    <h3>Falcon A1へ直接加工（試験版）</h3>
    <p>差し込み試験片を先に加工し、実際に切れてはめ合うことを確認してから、1セットの印影・切断を試します。対応板材・加工条件が確認できない場合は開始できません。</p>
@@ -236,7 +236,7 @@ dialog{border:1px solid #cbded7;border-radius:14px;color:var(--text);width:min(5
 
 <dialog id="camDialog" aria-labelledby="camTitle">
 <div class="dialog-header"><div><h2 id="camTitle">Falcon A1 加工スタジオ</h2><p id="camSubtitle">ゴム版用 CAM • USB通信・無照射確認・直接加工試験</p></div><button id="camClose" class="icon-button" aria-label="閉じる">×</button></div>
-<div class="cam-alert"><b>直接加工試験版（実機未検証）</b> — 安全確認・無照射移動・全経路確認を通過した場合のみ直接加工が有効になります。教員の立会い・本体の安全機能は必須です。</div>
+<div class="cam-alert"><b>USB直接加工は実機未検証です。</b> 停止状態に矛盾がある場合はロックします。CAD・加工データは引き続き利用できます。Falcon A1の対応制御ソフトにSVG/PNGを読み込んで加工条件を設定してください。USBメモリへは対応ソフトが生成したファイルを使用し、独自NCは直接読み込ませないでください。</div>
 <div class="cam-layout">
 <div class="cam-preview-panel">
  <h3>加工範囲プレビュー</h3><div class="cam-bed-wrap"><canvas id="camBed" width="540" height="460" aria-label="加工ベッドと配置のプレビュー"></canvas></div>
@@ -258,7 +258,7 @@ dialog{border:1px solid #cbded7;border-radius:14px;color:var(--text);width:min(5
  <p>機器情報を取得し、GRBL 1.1系・Idle・位置・保護設定が確認できた場合のみ有効になります。ソフトリミットOFF・ハードリミットON・原点復帰ONの場合は各方向1回の無照射診断のみです。加工位置の原点設定や本体設定の変更は行いません。</p>
  <div id="camJogGate" class="cam-jog-gate" role="status">USB接続・自動診断を行ってください。</div>
  <label class="cam-check"><input type="checkbox" id="camJogSafe"> 取扱説明書に従った原点復帰を確認済み。カバーは閉じ、ヘッドの四方20mm以上が空いており、治具・材料との干渉がなく、教員が立ち会い本体の物理停止手段をすぐ使える状態です。</label>
- <div class="cam-jog-grid"><span></span><button id="camJogYP" type="button" disabled>Y ＋ 1mm</button><span></span><button id="camJogXM" type="button" disabled>X − 1mm</button><span class="cam-jog-center">1 mm</span><button id="camJogXP" type="button" disabled>X ＋ 1mm</button><span></span><button id="camJogYM" type="button" disabled>Y − 1mm</button><span></span></div>
+ <label class="cam-check" id="camA1IndicatorRow" hidden style="display:none"><input type="checkbox" id="camA1Indicator"> A1限定の移動診断：本体は説明書の待機表示、レーザーモジュールの「Laser」表示灯は消灯。カバー越しに表示灯を確認でき、加工材料・可燃物を取り除き、メーカー指定の保護・安全条件を満たしています。診断中も表示灯と本体を監視し、異常時には本体で停止します。（表示灯を確認できなければ実行不可）</label><div class="cam-jog-grid"><span></span><button id="camJogYP" type="button" disabled>Y ＋ 1mm</button><span></span><button id="camJogXM" type="button" disabled>X − 1mm</button><span class="cam-jog-center">1 mm</span><button id="camJogXP" type="button" disabled>X ＋ 1mm</button><span></span><button id="camJogYM" type="button" disabled>Y − 1mm</button><span></span></div>
  <button id="camOffVerify" type="button" class="full" disabled>照射停止を再確認（無移動）</button>
  <button id="camJogStop" class="cam-stop" type="button" disabled>■ 停止要求</button>
  <div id="camJogPositionResult" class="cam-readout" role="status">移動位置：未確認</div>
@@ -893,6 +893,13 @@ el('camFrame').onclick=()=>save(true);el('camGcode').onclick=()=>save(false);
 const keys=['camJogXP','camJogXM','camJogYP','camJogYM'];
 const diagnosticJogUsed=new Set();
 const observedHardLimitProfile=()=>diag[20]===0&&diag[21]===1&&diag[22]===1;
+// The known A1 reports A:S at Idle even on the accepted M5/S0 state.
+// This remains an unverified accessory report, NOT proof of physical laser-off.
+// Exact observed firmware/settings only; never authorize powered or full-path motion.
+const exactA1DiagnosticProfile=()=>diag.cvVersion==='CV40-MASTER-Release V1.0.0 20241210-0923'&&diag.ver==='1.1f.20220810:'&&observedHardLimitProfile()&&diag[13]===0&&diag[23]===3&&diag[30]===1000&&diag[31]===0&&diag[32]===1&&diag[130]===381&&diag[131]===305;
+const a1LimitedJog=()=>diag.scanAccessorMismatch===true&&diag.scanDone===true&&exactA1DiagnosticProfile();
+const a1IndicatorChecked=()=>el('camA1Indicator').checked===true;
+const clearA1Indicator=()=>{el('camA1Indicator').checked=false};
 const fixedJog={camJogXP:{axis:0,delta:1,code:'$J=G91 G21 X1 F60'},camJogXM:{axis:0,delta:-1,code:'$J=G91 G21 X-1 F60'},camJogYP:{axis:1,delta:1,code:'$J=G91 G21 Y1 F60'},camJogYM:{axis:1,delta:-1,code:'$J=G91 G21 Y-1 F60'}};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function appendLog(line){
@@ -916,7 +923,9 @@ function gateReason(st=statusReport,kind="direct"){
  if(!port||closing||!writer)return '未接続です。';
  if(fault)return diag.readError?'機器情報の読取り失敗：'+diag.readError+'。本体停止・他の加工ソフト終了後にUSBを切断・再接続してください。':diag.jogError?'診断中止：'+diag.jogError+'。実機の停止と無照射を確認してください。':'通信または停止異常。実機を確認し、停止後に再接続してください。';
  if(!diag.queried)return 'USB接続・自動診断を行ってください。';
- if(diag.scanDone!==true||diag.scanIssue)return diag.scanIssue||'停止状態の自動診断が未完了です。';
+ const limitedA1=kind==='jog'&&a1LimitedJog();
+ if(diag.scanDone!==true||diag.scanIssue&&!limitedA1)return diag.scanIssue||'停止状態の自動診断が未完了です。';
+ if(limitedA1&&!laserOff(modalReport))return 'M5・S0の停止指令応答を確認できません。';
  if(num('camBaud')!==115200)return '確認済みの115200 baudで接続してください。';
  if(!/^1\.1(?:[a-z]|[.:\s]|$)/i.test(diag.ver||''))return 'GRBL 1.1系を確認できません。移動は許可されません。';
  if(diag[130]!==381||diag[131]!==305||diag[23]!==3||diag[30]!==1000||diag[32]!==1)return '確認済みのFalcon A1実機設定と一致しません。移動は許可されません。';
@@ -929,7 +938,8 @@ function gateReason(st=statusReport,kind="direct"){
  if(!st||st.state!=='Idle'||st.pins||(Number.isFinite(st.spindle)&&st.spindle!==0))return '待機状態・入力ピン・照射・付属装置の状態を確認してください。';
  // An explicit stop-only operation may handle a stale/ambiguous S/C flag, never a motion.
  if(kind==='off'){if(st.feed!==0||st.spindle!==0||!st.mpos||st.accessory&&!/^[SC]$/.test(st.accessory))return '安全な停止状態と機械座標を確認してください。';}
- else if(st.accessory)return '付属装置状態 A:'+st.accessory+' を検出。照射停止を再確認してください。';
+ else if(st.accessory&&!(limitedA1&&st.accessory==='S'&&st.hasOverride&&st.feed===0&&st.spindle===0&&st.mpos?.length===3&&st.mpos.every(Number.isFinite)))return '付属装置状態 A:'+st.accessory+' を検出。照射停止を再確認してください。';
+ if(limitedA1&&(st.feed!==0||st.spindle!==0||!st.mpos||st.mpos.length!==3||!st.mpos.every(Number.isFinite)))return '1mm診断の停止応答と3軸機械座標を確認できません。';
  const pos=diagnostic?st.mpos:positionOf(st);if(!pos||!Number.isFinite(pos[0])||!Number.isFinite(pos[1]))return diagnostic?'1mm診断には実機からの明示的な MPos が必要です。':'機械座標が取得できません。';
  // In the hard-limit-only profile, keep a larger margin on all four sides.
  const margin=diagnostic?20:10;
@@ -944,10 +954,12 @@ function displayDiagnostics(){
  a.classList.toggle('ready',diag.scanDone===true&&!diag.scanIssue&&!querying&&!fault);
  el('camPosition').textContent=p?p.slice(0,2).map(x=>x.toFixed(3)).join(' / '):'未取得';
  el('camProtection').textContent='$20 '+(diag[20]??'—')+' / $21 '+(diag[21]??'—')+' / $22 '+(diag[22]??'—')+' / $23 '+(diag[23]??'—')+' / $13 '+(diag[13]??'—');
- const reason=gateReason(statusReport,'jog'),b=el('camJogGate'),diagnostic=observedHardLimitProfile();
- b.textContent=busy?'通信・テスト処理中。終了までお待ちください。':reason||(diagnostic?'実機の保護設定を取得：無照射1mm診断のみ（各方向1回・残り '+(4-diagnosticJogUsed.size)+' 回）。全経路・照射はロック中です。':'試験条件を取得済み。実機の安全を確認して1mmの移動を選択してください。');
- b.classList.toggle('ready',!reason&&!busy);
- const disabled=!!reason||busy||motion||stopping||!el('camJogSafe').checked;
+ const reason=gateReason(statusReport,'jog'),b=el('camJogGate'),diagnostic=observedHardLimitProfile(),limitedA1=a1LimitedJog();
+ const row=el('camA1IndicatorRow');row.hidden=!limitedA1;row.style.display=limitedA1?'flex':'none';el('camA1Indicator').disabled=busy||motion||stopping||!!reason;
+ if(!limitedA1||fault)clearA1Indicator();
+ b.textContent=busy?'通信・テスト処理中。終了までお待ちください。':reason||(limitedA1?'A1限定1mm診断：停止指令・報告出力ゼロ / A:Sあり（物理的な無照射は表示灯で要確認）。直接加工・全経路は引き続きロック中。':diagnostic?'実機の保護設定を取得：無照射1mm診断のみ（各方向1回・残り '+(4-diagnosticJogUsed.size)+' 回）。全経路・照射はロック中です。':'試験条件を取得済み。実機の安全を確認して1mmの移動を選択してください。');
+ b.classList.toggle('ready',!reason&&!busy&&!limitedA1);
+ const disabled=!!reason||busy||motion||stopping||!el('camJogSafe').checked||(limitedA1&&!a1IndicatorChecked());
  keys.forEach(id=>el(id).disabled=disabled||(diagnostic&&diagnosticJogUsed.has(id)));
  el('camJogStop').disabled=!port||!writer||stopping;
  el('camOffVerify').disabled=busy||motion||stopping||!el('camJogSafe').checked||!!gateReason(statusReport,'off');
@@ -1019,7 +1031,7 @@ async function disconnect(){
 }
 el('camConnect').onclick=async()=>{
  if(connecting||port||closing||typeof navigator==='undefined'||!navigator.serial)return;
- connecting=true;diagnosticJogUsed.clear();el('camJogPositionResult').textContent='移動位置：未確認';reported={};diag={};statusReport=null;modalReport=null;fault=false;stopRequested=false;clearDirect(true);el('camDirectAxes').checked=false;el('camDirectSafe').checked=false;el('camJogSafe').checked=false;logLines=[];el('camLog').textContent='';el('camSmax').value='';el('camMode').value='';invalidate(['camSettingsOk']);serialUI();let requested;const token=generation;
+ connecting=true;clearA1Indicator();diagnosticJogUsed.clear();el('camJogPositionResult').textContent='移動位置：未確認';reported={};diag={};statusReport=null;modalReport=null;fault=false;stopRequested=false;clearDirect(true);el('camDirectAxes').checked=false;el('camDirectSafe').checked=false;el('camJogSafe').checked=false;logLines=[];el('camLog').textContent='';el('camSmax').value='';el('camMode').value='';invalidate(['camSettingsOk']);serialUI();let requested;const token=generation;
  try{
   requested=await navigator.serial.requestPort();if(token!==generation||!dlg.open)return;
   await requested.open({baudRate:num('camBaud')});if(token!==generation||!dlg.open){await requested.close();return}
@@ -1031,7 +1043,7 @@ el('camConnect').onclick=async()=>{
 el('camDisconnect').onclick=disconnect;
 async function queryDevice(){
  if(!port||closing||busy||fault)return;
- busy=true;querying=true;clearDirect(true);el('camDirectAxes').checked=false;el('camDirectSafe').checked=false;diag={};statusReport=null;modalReport=null;el('camJogSafe').checked=false;serialUI();const epoch=++commandEpoch;
+ busy=true;querying=true;clearA1Indicator();clearDirect(true);el('camDirectAxes').checked=false;el('camDirectSafe').checked=false;diag={};statusReport=null;modalReport=null;el('camJogSafe').checked=false;serialUI();const epoch=++commandEpoch;
  let stage='接続安定待ち';
  const alive=()=>{if(epoch!==commandEpoch||!port||closing||fault||document.hidden||!dlg.open)throw Error('中止しました')};
  try{
@@ -1050,7 +1062,7 @@ async function queryDevice(){
   if(!statusReport?.mpos)throw Error('機械座標 MPos が未受信です');
   stage='停止状態の読取り診断';diag.scanStage=stage;serialUI();
   const result=await scanReadOnly(statusReport,modalReport,queryStatus,alive);
-  diag.scanDone=true;diag.scanIssue=result.issue;diag.queried=true;
+  diag.scanDone=true;diag.scanIssue=result.issue;diag.scanAccessorMismatch=result.accessoryMismatch===true;diag.queried=true;
   if(diag[130]===381&&diag[131]===305){el('camBedSize').value='381x305';invalidate();preview()}
   appendLog('自動診断: '+(diag.cvVersion||diag.ver)+' / '+(result.issue||'M5・S0 / Idle / FS:0,0 / Ov（A:なし）')+' / 読取りのみ');
   noteJog(result.issue?'自動診断完了：'+result.issue:'制御応答の診断が完了しました。移動前の安全確認が必要です。');
@@ -1059,14 +1071,14 @@ async function queryDevice(){
 }
 el('camRead').onclick=()=>{if(!busy&&!fault&&port)queryTask=queryDevice()};
 el('camCopyLog').onclick=()=>download(logLines.join('\n')+'\n','FalconA1_通信ログ.txt','text/plain');
-el('camJogSafe').addEventListener('change',serialUI);
+el('camJogSafe').addEventListener('change',()=>{if(!el('camJogSafe').checked)clearA1Indicator();serialUI()});el('camA1Indicator').addEventListener('change',serialUI);
 function laserOff(modal){if(!modal)return false;const words=modal.split(/\s+/);return words.includes('M5')&&words.some(w=>/^S0(?:\.0+)?$/.test(w))&&!words.includes('M3')&&!words.includes('M4')}
 // Accessory A: is only reported alongside Ov: periodically. Its absence on a
 // status packet without Ov is not proof of OFF. Require fresh modal + Ov/FS.
 const sameXY=(a,b)=>a&&b&&a.slice(0,2).every(Number.isFinite)&&b.slice(0,2).every(Number.isFinite)&&Math.abs(a[0]-b[0])<=.15&&Math.abs(a[1]-b[1])<=.15;
 // Diagnostic never sends movement, output commands, configuration writes, or resets.
 async function scanReadOnly(initial,modal,readStatus,alive){
- const mismatch='M5・S0と出力ゼロに対して A:S が残存。メーカー確認が必要です。移動・直接加工はロック中です。';
+ const mismatch='M5・S0・報告出力ゼロを確認。A:Sあり（物理的な無照射は未確認）。全経路・直接加工はロック中。';
  if(!laserOff(modal))return {issue:'停止モード（M5・S0）を確認できません。移動・直接加工はロック中です。'};
  const expected=initial?.mpos;
  if(!expected)return {issue:'実機の機械座標を確認できません。移動・直接加工はロック中です。'};
@@ -1074,20 +1086,22 @@ async function scanReadOnly(initial,modal,readStatus,alive){
  for(let i=0;i<32;i++){
   alive();
   if(!st||st.state!=='Idle'||st.pins||st.feed!==0||st.spindle!==0||!sameXY(st.mpos,expected))return {issue:'待機・出力・座標・入力ピンの状態が未確認です。移動・直接加工はロック中です。'};
-  if(st.accessory)return {issue:st.accessory==='S'?mismatch:'付属装置状態 A:'+st.accessory+' が残存。移動・直接加工はロック中です。'};
+  if(st.accessory)return {issue:st.accessory==='S'?mismatch:'付属装置状態 A:'+st.accessory+' が残存。移動・直接加工はロック中です。',accessoryMismatch:st.accessory==='S'&&st.hasOverride&&exactA1DiagnosticProfile()&&st.mpos?.length===3&&st.mpos.every(Number.isFinite)};
   if(st.hasOverride)return {issue:''};
   if(i<31){await wait(220);alive();st=await readStatus();alive()}
  }
  return {issue:'付属装置状態の確認に必要な Ov 応答が未受信です。移動・直接加工はロック中です。'};
 }
-async function verifyIdleOff(expected,alive){
+async function verifyIdleOff(expected,alive,limitedA1=false){
+ if(limitedA1&&!a1LimitedJog())throw Error('A1限定診断の条件が一致しません');
  alive();await sendLine('M5 S0');alive();modalReport=null;await sendLine('$G');alive();
  if(!laserOff(modalReport))throw Error('照射停止 M5・S0 の応答を確認できません');
  for(let i=0;i<32;i++){
   await wait(220);alive();const st=await queryStatus();alive();
   if(!st||st.state!=='Idle'||st.pins||st.feed!==0||st.spindle!==0||!sameXY(st.mpos,expected))throw Error('照射停止の再確認中に状態・出力・座標が変化しました');
-  if(st.accessory)throw Error('M5・S0後も A:'+st.accessory+' が残っています。照射停止を確認できません');
-  if(st.hasOverride){appendLog('確認: M5/S0 + Idle + FS:0,0 + Ov（A:なし）');return st;}
+  if(limitedA1&&(!st.mpos||st.mpos.length!==3||!Number.isFinite(expected[2])||Math.abs(st.mpos[2]-expected[2])>.05))throw Error('Z座標が一致しません');
+  if(st.accessory&&!(limitedA1&&st.accessory==='S'&&st.hasOverride))throw Error('M5・S0後も A:'+st.accessory+' が残っています。照射停止を確認できません');
+  if(st.hasOverride){appendLog('確認: M5/S0 + Idle + FS:0,0 + Ov（'+(st.accessory?'A:'+st.accessory+'：物理的な無照射未確認':'A:なし')+'）');return st;}
  }
  throw Error('照射停止確認に必要な Ov 状態報告が未受信です');
 }
@@ -1103,7 +1117,7 @@ async function verifyOffOnly(){
 el('camOffVerify').onclick=verifyOffOnly;
 async function stopJog(){
  if(!writer||!port||stopping)return;
- stopRequested=true;fault=true;commandEpoch++;stopping=true;el('camJogSafe').checked=false;clearDirect(true);el('camDirectSafe').checked=false;el('camDirectAxes').checked=false;
+ stopRequested=true;fault=true;commandEpoch++;stopping=true;el('camJogSafe').checked=false;clearA1Indicator();clearDirect(true);el('camDirectSafe').checked=false;el('camDirectAxes').checked=false;
  settle(Error('停止要求'));serialUI();
  noteJog('停止要求を送っています。実際の停止は本体で確認してください。');if(directBusy)noteDirect('加工停止要求中。直ちに実機を確認してください。');
  try{
@@ -1116,26 +1130,26 @@ async function stopJog(){
 }
 el('camJogStop').onclick=stopJog;
 async function jog(id){
- const action=fixedJog[id],diagnostic=observedHardLimitProfile();if(!action||busy||motion||stopping||!el('camJogSafe').checked||gateReason(statusReport,'jog')||(diagnostic&&diagnosticJogUsed.has(id)))return;
- busy=true;motion=false;stopRequested=false;clearDirect();el('camDirectAxes').checked=false;const epoch=++commandEpoch;el('camJogSafe').checked=false;serialUI();
- const alive=()=>{if(stopRequested||fault||epoch!==commandEpoch||!dlg.open||document.hidden||observedHardLimitProfile()!==diagnostic)throw Error('操作を中止しました')};
+ const action=fixedJog[id],diagnostic=observedHardLimitProfile(),limitedA1=a1LimitedJog();if(!action||busy||motion||stopping||!el('camJogSafe').checked||gateReason(statusReport,'jog')||(diagnostic&&diagnosticJogUsed.has(id))||(limitedA1&&!a1IndicatorChecked()))return;
+ busy=true;motion=false;stopRequested=false;clearDirect();el('camDirectAxes').checked=false;const epoch=++commandEpoch;el('camJogSafe').checked=false;clearA1Indicator();serialUI();
+ const alive=()=>{if(stopRequested||fault||epoch!==commandEpoch||!dlg.open||document.hidden||observedHardLimitProfile()!==diagnostic||a1LimitedJog()!==limitedA1)throw Error('操作を中止しました')};
  try{
   noteJog('現在位置と待機状態を再確認中…');alive();let st=await queryStatus();alive();let reason=gateReason(st,'jog');if(reason)throw Error(reason);
   // Explicit laser-off only. Never transmit any M3/M4 or positive S value.
-  st=await verifyIdleOff(st.mpos,alive);alive();reason=gateReason(st,'jog');if(reason)throw Error(reason);
+  st=await verifyIdleOff(st.mpos,alive,limitedA1);alive();reason=gateReason(st,'jog');if(reason)throw Error(reason);
   const before=diagnostic?st.mpos:positionOf(st);const target=before.slice();target[action.axis]+=action.delta;
   const margin=diagnostic?20:8;
   if(Math.abs(target[0])<margin||Math.abs(target[0])>diag[130]-margin||Math.abs(target[1])<margin||Math.abs(target[1])>diag[131]-margin||Math.sign(target[0])!==Math.sign(before[0])||Math.sign(target[1])!==Math.sign(before[1]))throw Error('移動先が安全マージン外です');
-  noteJog('無照射・1mm移動テスト中。本体を目視してください。');
+  noteJog(limitedA1?'A1限定1mm診断中。レーザー表示灯を監視し、異常時は本体で停止してください。':'無照射・1mm移動テスト中。本体を目視してください。');
   if(diagnostic)diagnosticJogUsed.add(id);
   motion=true;serialUI();alive();await sendLine(action.code);alive();
   let after=null;
   for(let i=0;i<16;i++){await wait(200);alive();const now=await queryStatus();alive();
    const reached=now.state==='Idle'&&sameXY(now.mpos,target);
-   if(now.pins||now.spindle!==0||now.accessory&&!(reached&&now.feed===0&&/^[SC]$/.test(now.accessory)))throw Error('無照射・保護状態を確認できません');
+   if(now.pins||now.spindle!==0||now.accessory&&!(reached&&now.feed===0&&(limitedA1?now.accessory==='S'&&now.hasOverride:/^[SC]$/.test(now.accessory))))throw Error('無照射・保護状態を確認できません');
    // If the reported end point is reached and FS is zero, stop-only verification
    // below resolves the ambiguous A:S/C. No additional movement is permitted here.
-   if(diagnostic){const pp=now.mpos;if(!pp||!pp.slice(0,2).every(Number.isFinite)||Math.abs(pp[action.axis]-before[action.axis])>1.2||Math.abs(pp[1-action.axis]-before[1-action.axis])>.15)throw Error('1mm診断の位置応答が想定外です');}
+   if(diagnostic){const pp=now.mpos;if(!pp||!pp.slice(0,2).every(Number.isFinite)||Math.abs(pp[action.axis]-before[action.axis])>1.2||Math.abs(pp[1-action.axis]-before[1-action.axis])>.15||limitedA1&&(pp.length!==3||!pp.every(Number.isFinite)||Math.abs(pp[2]-before[2])>.05||(pp[action.axis]-before[action.axis])*action.delta<-.15))throw Error('1mm診断の位置応答が想定外です');}
    if(now.state==='Idle'){after=diagnostic?now.mpos:positionOf(now);if(after&&Math.abs(after[action.axis]-target[action.axis])<=.15&&Math.abs(after[1-action.axis]-before[1-action.axis])<=.15)break;after=null}
    else if(now.state!=='Jog')throw Error('想定外の状態 '+now.state);
   }
@@ -1143,14 +1157,14 @@ async function jog(id){
   const posMsg='位置応答：前 '+before.slice(0,2).join(', ')+' / 後 '+after.slice(0,2).join(', ')+' mm（目標位置・Idleを確認）';
   el('camJogPositionResult').textContent=posMsg;appendLog(posMsg);
   noteJog('位置は確認済みです。照射停止の制御応答を再確認しています…');
-  await verifyIdleOff(after,alive);alive();
+  const end=await verifyIdleOff(after,alive,limitedA1);alive();
   if(action.delta===1&&!diagnostic)jogAxes[action.axis]=true;
-  noteJog('移動完了位置・照射停止の制御応答を確認しました。実際の方向・無照射を目視で確認してください。');
+  noteJog(limitedA1?'移動完了位置・停止指令・報告出力ゼロを確認しました。'+(end.accessory?'A:Sは残存しています。':'A:Sは今回表示されませんでした。')+'表示灯と無照射を確認してください。直接加工はロック中です。':'移動完了位置・照射停止の制御応答を確認しました。実際の方向・無照射を目視で確認してください。');
  }catch(e){
   fault=true;diag.jogError=e.message;appendLog('診断中止: '+e.message);if(motion&&!stopRequested){await stopJog();noteJog('診断の確認失敗: '+e.message+'。停止要求を送りましたが、実際の停止は本体で確認してください。')}
   else if(!stopRequested)noteJog('移動中止: '+e.message+'。実機の状態を確認してください。');
  }
- finally{motion=false;busy=false;el('camJogSafe').checked=false;serialUI()}
+ finally{motion=false;busy=false;el('camJogSafe').checked=false;clearA1Indicator();serialUI()}
 }
 keys.forEach(id=>el(id).onclick=()=>jog(id));
 /* Direct test uses current machine position as the lower-left reference.
@@ -1417,6 +1431,23 @@ serialUI();
 
 
 /* Batch sheet planner: data-only, no serial access, exact dimensions and white gutters. */
+/* Mixed SVG transfer: image engraving is embedded, inner/outer cut geometries are separate colors.
+   This is a design interchange format, never machine instructions. No USB / motion / output calls. */
+const WorkshopTransfer=(()=>{
+ const n=v=>String(+v.toFixed(4));
+ function svg(w,h,images=[],holes=[],outer=[]){
+  if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0||w>381||h>305)throw Error('板材の寸法が許容範囲外です');
+  const ok=(x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&x>=-1e-6&&y>=-1e-6&&x<=w+1e-6&&y<=h+1e-6;
+  const image=i=>{if(!ok(i.x,i.y)||!Number.isFinite(i.w)||!Number.isFinite(i.h)||i.w<=0||i.h<=0||!ok(i.x+i.w,i.y+i.h)||!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(i.href))throw Error('印影画像の範囲または形式を確認してください');
+   return '<image x="'+n(i.x)+'" y="'+n(i.y)+'" width="'+n(i.w)+'" height="'+n(i.h)+'" preserveAspectRatio="none" xlink:href="'+i.href+'"/>';
+  };
+  const poly=(a,color)=>{if(!Array.isArray(a)||a.length<3||a.some(q=>!Array.isArray(q)||q.length!==2||!ok(q[0],q[1])))throw Error('切断輪郭の座標が板材の範囲外です');
+   return '<polygon points="'+a.map(([x,y])=>n(x)+','+n(y)).join(' ')+'" stroke="'+color+'" stroke-width="0.1" stroke-linejoin="miter" fill="none"/>';
+  };
+  return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+n(w)+'mm" height="'+n(h)+'mm" viewBox="0 0 '+n(w)+' '+n(h)+'"><!-- Import design only. Image engraving first, blue inner cuts second, red outer cuts last. Set verified process parameters and placement in controller. -->'+images.map(image).join('')+holes.map(a=>poly(a,'#0000ff')).join('')+outer.map(a=>poly(a,'#ff0000')).join('')+'</svg>';
+ }
+ return {svg};
+})();
 (function(){
  const B=id=>document.getElementById(id), dlg=B('batchDialog');
  let items=[], pages=[], page=0, settings=null, busy=false, nextId=1, errors=[];
@@ -1526,6 +1557,10 @@ serialUI();
   }
   return c;
  }
+ function transferSheet(p,cfg){
+  const images=p.jobs.map(j=>{const m=laserCanvas('engrave',j.item.project,cfg.dpi);try{return {x:j.x,y:j.y,w:j.w,h:j.h,href:m.toDataURL('image/png')}}finally{m.width=1;m.height=1;}});
+  return WorkshopTransfer.svg(cfg.w,cfg.h,images);
+ }
  const csvEsc=x=>'"'+String(x).replace(/"/g,'""').replace(/^[=+\-@\t\r]/,"'$&")+'"';
  function manifest(){return '\ufeff'+[['版','番号','提出ファイル名','作品名','左上X(mm)','左上Y(mm)','幅(mm)','高さ(mm)'],...pages.flatMap((p,i)=>p.jobs.map(j=>[i+1,j.item.id,j.item.name,j.item.project.name,+j.x.toFixed(3),+j.y.toFixed(3),j.w,j.h]))].map(r=>r.map(csvEsc).join(',')).join('\r\n');}
  function mapSVG(p,cfg,i){const esc=str=>String(str).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[ch]));
@@ -1547,9 +1582,9 @@ serialUI();
    const cfg=config(),build=async(p,i)=>{note('加工画像を生成中：'+(i+1)+'枚目');await sleep(20);const c=renderSheet(p,cfg);try{return await pngDpi(c,cfg.dpi);}finally{c.width=1;c.height=1;}};
    const prefix=i=>'ゴム版_'+String(i+1).padStart(2,'0')+'_'+cfg.w+'x'+cfg.h+'mm';
    if(kind==='png')download(await build(pages[page],page),prefix(page)+'_'+cfg.dpi+'dpi.png','image/png');
-   else if(kind==='svg'){const c=renderSheet(pages[page],cfg);try{const href=c.toDataURL('image/png');download('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+cfg.w+'mm" height="'+cfg.h+'mm" viewBox="0 0 '+cfg.w+' '+cfg.h+'"><image width="'+cfg.w+'" height="'+cfg.h+'" xlink:href="'+href+'"/></svg>',prefix(page)+'.svg','image/svg+xml');}finally{c.width=1;c.height=1;}}
-   else{const files=[];for(let i=0;i<pages.length;i++){const blob=await build(pages[i],i);files.push({name:'加工画像/'+prefix(i)+'_'+cfg.dpi+'dpi.png',data:new Uint8Array(await blob.arrayBuffer())});files.push({name:'配置確認用_加工禁止/配置図_'+String(i+1).padStart(2,'0')+'.svg',data:enc.encode(mapSVG(pages[i],cfg,i))});}
-    files.push({name:'配置確認用_加工禁止/作品一覧.csv',data:enc.encode(manifest())},{name:'はじめに.txt',data:enc.encode('加工画像フォルダのPNGのみを加工ソフトに読み込んでください。各画像は '+cfg.w+' × '+cfg.h+' mm、左右反転済み、黒=彫る、白=彫らない。自動反転・自動拡大縮小を無効化し、加工ソフトで寸法と配置を確認してください。配置確認用のSVG・CSVは加工禁止です。切断線は含みません。材料適合・条件が確認できない場合は照射しないでください。')});download(zip(files),'STAMP_CAD_クラス一括加工.zip','application/zip');}
+   else if(kind==='svg'){download(transferSheet(pages[page],cfg),prefix(page)+'.svg','image/svg+xml');}
+   else{const files=[];for(let i=0;i<pages.length;i++){const blob=await build(pages[i],i);files.push({name:'加工画像/'+prefix(i)+'_'+cfg.dpi+'dpi.png',data:new Uint8Array(await blob.arrayBuffer())});files.push({name:'連携用SVG_PNGと二重使用禁止/'+prefix(i)+'.svg',data:enc.encode(transferSheet(pages[i],cfg))});files.push({name:'配置確認用_加工禁止/配置図_'+String(i+1).padStart(2,'0')+'.svg',data:enc.encode(mapSVG(pages[i],cfg,i))});}
+    files.push({name:'配置確認用_加工禁止/作品一覧.csv',data:enc.encode(manifest())},{name:'はじめに.txt',data:enc.encode('加工画像フォルダのPNGまたは連携用SVGのどちらか一方を加工ソフトに読み込んでください（同じ版を二重に読み込まない）。SVGでは作品ごとの鏡像済み画像が実寸で配置されています。各画像は '+cfg.w+' × '+cfg.h+' mm、左右反転済み、黒=彫る、白=彫らない。自動反転・自動拡大縮小を無効化し、加工ソフトで寸法と配置を確認してください。配置確認用のSVG・CSVは加工禁止です。切断線は含みません。材料適合・条件が確認できない場合は照射しないでください。')});download(zip(files),'STAMP_CAD_クラス一括加工.zip','application/zip');}
    errors=[];note('出力しました。加工ソフトで実寸・位置・条件を確認してください。');
   }catch(e){note('出力できませんでした：'+e.message);}finally{const message=B('batchMsg').textContent;setBusy(false);refresh();note(message);}
  }
@@ -1571,7 +1606,7 @@ serialUI();
     const canvas=renderSheet(pages[i],cfg);
     try{const blob=await pngDpi(canvas,cfg.dpi);files.push({name:'ゴム版_彫刻画像/ゴム版_'+String(i+1).padStart(2,'0')+'_'+cfg.w+'x'+cfg.h+'mm_'+cfg.dpi+'dpi.png',data:new Uint8Array(await blob.arrayBuffer())});}
     finally{canvas.width=1;canvas.height=1;}
-    files.push({name:'確認用_加工禁止/ゴム版配置_'+String(i+1).padStart(2,'0')+'.svg',data:enc.encode(mapSVG(pages[i],cfg,i))});
+    files.push({name:'連携用SVG_PNGと二重使用禁止/ゴム版_'+String(i+1).padStart(2,'0')+'_'+cfg.w+'x'+cfg.h+'mm.svg',data:enc.encode(transferSheet(pages[i],cfg))});files.push({name:'確認用_加工禁止/ゴム版配置_'+String(i+1).padStart(2,'0')+'.svg',data:enc.encode(mapSVG(pages[i],cfg,i))});
    }
    files.push({name:'確認用_加工禁止/ゴム版作品一覧.csv',data:enc.encode(manifest())});
    return files;
@@ -1706,7 +1741,7 @@ const HolderCAD=(()=>{
  const H=HolderCAD,E=id=>document.getElementById(id),D=E('holderDialog'),enc=new TextEncoder();
  let source=[],kits=[],pages=[],bad=[],page=0,c=null,mode='single',rubberProvider=null,busy=false;
  const fields={t:'holderT',k:'holderKerf',clear:'holderClearance',height:'holderHeight',boardW:'holderBoardW',boardH:'holderBoardH',margin:'holderMargin',gap:'holderGap'};
- const ids=['holderPrev','holderNext','holderCut','holderMark','holderZip','holderCoupon','holderDirectCoupon','holderDirectKit','holderClose','holderIncludeRubber','holderLabelOn'];
+ const ids=['holderPrev','holderNext','holderCut','holderMark','holderZip','holderCombined','holderCoupon','holderDirectCoupon','holderDirectKit','holderClose','holderIncludeRubber','holderLabelOn'];
  const esc=x=>String(x).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[ch]));
  const pad=n=>String(n).padStart(2,'0');
  const fmt=n=>String(+n.toFixed(2));
@@ -1747,6 +1782,19 @@ const HolderCAD=(()=>{
  async function markBlob(p,config){
   const canvas=renderLabelSheet(p,config);
   try{return await pngDpi(canvas,300);}finally{canvas.width=1;canvas.height=1;}
+ }
+ function combinedHolderSVG(p,config){
+  const images=[],holes=[],outer=[],ppm=300/25.4;
+  for(const j of p.jobs){
+   const a=H.labelArea(j.item.kit,config);
+   if(config.label&&a){
+    const m=createMask(Math.max(ppm,ppm*Math.max(a.w/j.item.project.width,a.h/j.item.project.height)),false,false,j.item.project);
+    const c=document.createElement('canvas');c.width=Math.max(1,Math.round(a.w*ppm));c.height=Math.max(1,Math.round(a.h*ppm));
+    try{const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(m,0,0,c.width,c.height);images.push({x:j.x+a.x,y:j.y+a.y,w:a.w,h:a.h,href:c.toDataURL('image/png')});}finally{c.width=c.height=m.width=m.height=1;}
+   }
+   for(const q of j.item.kit.components){const mv=p=>p.map(([x,y])=>[x+j.x+q.x,y+j.y+q.y]);q.part.holes.forEach(p=>holes.push(mv(p)));outer.push(mv(q.part.outline));}
+  }
+  return WorkshopTransfer.svg(config.boardW,config.boardH,images,holes,outer);
  }
  function mapContent(p,config,labels=true){
   let s='<rect width="'+config.boardW+'" height="'+config.boardH+'" fill="white"/><rect x=".25" y=".25" width="'+(config.boardW-.5)+'" height="'+(config.boardH-.5)+'" stroke="#a9b8ac" stroke-width=".5" fill="none"/><rect x="'+config.margin+'" y="'+config.margin+'" width="'+(config.boardW-2*config.margin)+'" height="'+(config.boardH-2*config.margin)+'" fill="none" stroke="#b6cdbd" stroke-dasharray="2 1" stroke-width=".35"/>';
@@ -1797,7 +1845,7 @@ const HolderCAD=(()=>{
    message(bad.length?'配置できない作品：'+bad.map(x=>x.name).join('、')+'。板材寸法を変更してください。':'');
   }catch(e){message(e.message);E('holderSummary').textContent='設定を確認してください';E('holderFit').textContent='';E('holderDims').textContent='';E('holderAssembly').replaceChildren();E('holderLabelPreview').replaceChildren();}
   drawPage();
-  E('holderCut').disabled=E('holderZip').disabled=!pages.length||bad.length>0;E('holderMark').disabled=!c?.label||!pages.length||bad.length>0;
+  E('holderCut').disabled=E('holderZip').disabled=E('holderCombined').disabled=!pages.length||bad.length>0;E('holderMark').disabled=!c?.label||!pages.length||bad.length>0;
   E('holderCoupon').disabled=!c;E('holderIncludeRubber').disabled=!rubberProvider;
   const k=kits[0]?.kit,can=mode==='single'&&c&&k&&k.w+2*c.margin<=120&&k.h+2*c.margin<=120&&k.stampW<=30&&k.stampH<=30&&pages.length&&!bad.length;
   E('holderDirectCoupon').disabled=!c;E('holderDirectKit').disabled=!can;
@@ -1827,10 +1875,11 @@ const HolderCAD=(()=>{
    for(let i=0;i<pages.length;i++){
     if(c.label){message('押し面の印影を生成中：'+(i+1)+' / '+pages.length+'枚');await new Promise(r=>setTimeout(r,15));const png=await markBlob(pages[i],c);files.push({name:'持ち手_先に印影彫刻PNG/持ち手_'+pad(i+1)+'_'+fmt(c.boardW)+'x'+fmt(c.boardH)+'mm_300dpi.png',data:new Uint8Array(await png.arrayBuffer())});}
     files.push({name:'持ち手_切断SVG/持ち手_'+pad(i+1)+'_'+fmt(c.boardW)+'x'+fmt(c.boardH)+'mm.svg',data:enc.encode(H.cutSVG(pages[i],c))});
+    files.push({name:'連携用SVG_PNGと切断SVGとの二重使用禁止/持ち手_'+pad(i+1)+'_'+fmt(c.boardW)+'x'+fmt(c.boardH)+'mm.svg',data:enc.encode(combinedHolderSVG(pages[i],c))});
     files.push({name:'確認用_加工禁止/持ち手配置_'+pad(i+1)+'.svg',data:enc.encode(pageMapSVG(pages[i],c))});
    }
    const csv=[['板番号','作品番号','作品名','印面幅mm','印面高さmm','土台幅mm','土台高さmm','左上Xmm','左上Ymm','印影左上Xmm','印影左上Ymm','印影幅mm','印影高さmm'],...pages.flatMap((p,i)=>p.jobs.map(j=>{const a=H.labelArea(j.item.kit,c);return [i+1,j.item.id,j.item.name,j.item.kit.stampW,j.item.kit.stampH,j.item.kit.baseW,j.item.kit.baseH,fmt(j.x),fmt(j.y),...(a?[fmt(j.x+a.x),fmt(j.y+a.y),fmt(a.w),fmt(a.h)]:['','','',''])];}))].map(r=>r.map(csvCell).join(',')).join('\r\n');
-   files.push({name:'差し込み試験_先に加工/差し込み試験.svg',data:enc.encode(H.coupon(c).svg)},{name:'確認用_加工禁止/作品一覧.csv',data:enc.encode('\ufeff'+csv)},{name:'確認用_加工禁止/組立説明.html',data:enc.encode(guide())},{name:'はじめに.txt',data:enc.encode('必ず最初に差し込み試験SVGを端材で試し、板厚・カーフ・穴と板厚の差を調整して再出力してください。持ち手_先に印影彫刻PNGは、板材のE化粧板に彫る正向き印影（黒=彫刻）です。同じ番号の切断SVGと板材の実寸・左上基準を一致させ、先に刻印してから切断してください。読み込み時に白余白を自動トリミングするソフトでは、配置図と一覧CSVの印影位置を使って必ず原点を確認してください。持ち手_切断SVGは実寸の黒い閉じた輪郭のみです。内側穴→外周の順に切断、加工ソフトの自動拡大縮小・追加カーフ補正は無効。確認用フォルダは加工禁止。ゴム版_彫刻画像がある場合は別材料への画像彫刻データ（黒=彫刻、鏡像済）です。安全・材料・条件が未確認なら加工しないでください。')});
+   files.push({name:'差し込み試験_先に加工/差し込み試験.svg',data:enc.encode(H.coupon(c).svg)},{name:'確認用_加工禁止/作品一覧.csv',data:enc.encode('\ufeff'+csv)},{name:'確認用_加工禁止/組立説明.html',data:enc.encode(guide())},{name:'はじめに.txt',data:enc.encode('連携用SVGを使う場合は同じ板の個別PNGと切断SVGを二重に読み込まないでください。画像の彫刻、青の穴切断、赤の外周切断の順に、対応する制御ソフトでレイヤーを確認して設定してください。SVGは機械命令ではありません。必ず最初に差し込み試験SVGを端材で試し、板厚・カーフ・穴と板厚の差を調整して再出力してください。持ち手_先に印影彫刻PNGは、板材のE化粧板に彫る正向き印影（黒=彫刻）です。同じ番号の切断SVGと板材の実寸・左上基準を一致させ、先に刻印してから切断してください。読み込み時に白余白を自動トリミングするソフトでは、配置図と一覧CSVの印影位置を使って必ず原点を確認してください。持ち手_切断SVGは実寸の黒い閉じた輪郭のみです。内側穴→外周の順に切断、加工ソフトの自動拡大縮小・追加カーフ補正は無効。確認用フォルダは加工禁止。ゴム版_彫刻画像がある場合は別材料への画像彫刻データ（黒=彫刻、鏡像済）です。安全・材料・条件が未確認なら加工しないでください。')});
    if(include){message('ゴム版の彫刻画像を生成しています…');files.push(...await rubberProvider());}
    download(zip(files),mode==='batch'?'STAMP_CAD_クラス持ち手セット.zip':safeName()+'_組立スタンプセット.zip','application/zip');result='セットを出力しました。最初に差し込み試験をしてください。';
   }catch(e){result='出力できませんでした：'+e.message;}
@@ -1847,7 +1896,7 @@ const HolderCAD=(()=>{
  function single(){
   const project=clone(state);
   const provider=project.objects.some(o=>!o.hidden)||project.invert?async()=>{
-   await waitImages();const canvas=laserCanvas('engrave',project,600);try{const blob=await pngDpi(canvas);return [{name:'ゴム版_彫刻画像/'+safeName()+'_laser_600dpi.png',data:new Uint8Array(await blob.arrayBuffer())}];}finally{canvas.width=1;canvas.height=1;}
+   await waitImages();const canvas=laserCanvas('engrave',project,600);try{const blob=await pngDpi(canvas);return [{name:'ゴム版_彫刻画像/'+safeName()+'_laser_600dpi.png',data:new Uint8Array(await blob.arrayBuffer())},{name:'連携用SVG_PNGと二重使用禁止/'+safeName()+'_laser.svg',data:enc.encode(WorkshopTransfer.svg(project.width,project.height,[{x:0,y:0,w:project.width,h:project.height,href:canvas.toDataURL('image/png')}]))}];}finally{canvas.width=1;canvas.height=1;}
   }:null;
   open([{id:1,name:project.name,project}],'single',provider);
  }
@@ -1862,6 +1911,12 @@ const HolderCAD=(()=>{
   if(busy||!c?.label||!pages[page]||bad.length)return;
   lock(true);let result='';
   try{await readyLabelImages();const png=await markBlob(pages[page],c);download(png,'持ち手_'+pad(page+1)+'_'+fmt(c.boardW)+'x'+fmt(c.boardH)+'mm_300dpi.png','image/png');result='正向きの印影PNGを出力しました。同じ番号の切断SVGと原点・実寸を合わせてください。';}
+  catch(e){result='出力できませんでした：'+e.message;}finally{lock(false);message(result);}
+ };
+ E('holderCombined').onclick=async()=>{
+  if(busy||E('holderCombined').disabled||!c||!pages[page])return;
+  lock(true);let result='';
+  try{if(c.label)await readyLabelImages();download(combinedHolderSVG(pages[page],c),'持ち手_連携_'+pad(page+1)+'_'+fmt(c.boardW)+'x'+fmt(c.boardH)+'mm.svg','image/svg+xml');result='連携用SVGを出力しました。印影→青（穴）→赤（外周）の加工順を制御ソフトで設定し、寸法・位置・条件を確認してください。';}
   catch(e){result='出力できませんでした：'+e.message;}finally{lock(false);message(result);}
  };
  E('holderDirectCoupon').onclick=()=>{
