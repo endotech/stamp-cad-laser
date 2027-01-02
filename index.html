@@ -254,12 +254,12 @@ dialog{border:1px solid #cbded7;border-radius:14px;color:var(--text);width:min(5
  <div class="cam-hardware"><div><span>実機のX/Y範囲</span><b id="camTravel">未取得</b></div><div><span>ファームウェア</span><b id="camFirmware">未取得</b></div><div><span>機械座標 MPos (mm)</span><b id="camPosition">未取得</b></div><div><span>制御条件</span><b id="camProtection">未取得</b></div></div>
  <details><summary>通信ログを見る</summary><div class="cam-inline"><button id="camCopyLog" type="button">ログをダウンロード</button></div><pre id="camLog" aria-live="polite"></pre></details>
  </section>
- <section class="cam-section cam-motion"><h3>3. 初期位置・無照射移動 <span class="cam-status">通信改修版 R3・試験機能</span></h3>
+ <section class="cam-section cam-motion"><h3>3. 初期位置・無照射移動 <span class="cam-status">通信改修版 R4・V1.0.0対応（移動試験）</span></h3>
  <div style="border:1px solid #b8d5c2;border-radius:10px;padding:12px;background:#fff;margin-bottom:12px">
  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><b>初期位置へ移動</b><span class="cam-status">X 100 / Y 100 mm</span></div>
- <p>原点復帰済みで機械座標が正しい場合、現在位置から (100,100) へ移動できます。原点以外からでもOK。USB接続だけでは動きません。材料を置く前に実行してください。</p>
+ <p>原点復帰済みで機械座標が正しい場合、現在位置から (100,100) へ移動できます。原点以外からでもOK。USB接続だけでは動きません。材料を置く前に実行してください。確認済みV1.0.0では、移動前の付属状態 A:S と出力ゼロを別々に監視します。物理的な無照射を保証するものではありません。</p>
  <div id="camInitialGate" class="cam-jog-gate" role="status">USB接続・自動診断を行ってください。</div>
- <label class="cam-check"><input type="checkbox" id="camInitialSafe" disabled> 今回の原点復帰を実機で確認済みで、表示された現在位置と実際のヘッド位置が一致しています（原点復帰後、手で動かしていません）。X・Yの進行方向と (100,100) までの経路に障害物がないことを確認し、材料・治具・可燃物を撤去、カバーを閉じました。説明書の待機表示とLaser表示灯の消灯を確認し、教員が監視・物理停止できる状態です。</label>
+ <label class="cam-check"><input type="checkbox" id="camInitialSafe" disabled> 今回の原点復帰を実機で確認済みで、表示された現在位置と実際のヘッド位置が一致しています（原点復帰後、手で動かしていません）。X・Yの進行方向と (100,100) までの経路に障害物がないことを確認し、材料・治具・可燃物を撤去、カバーを閉じ、本体の保護カバー・安全機能に異常や変更がないことを確認しました。説明書の待機表示とLaser表示灯の消灯を確認し、教員が移動中も監視・物理停止できる状態です。</label>
  <button id="camInitialMove" type="button" class="cam-direct-button" disabled>初期位置（100,100）へ移動</button>
  <div class="cam-readout" id="camInitialResult" role="status">未実行・照射なし</div>
  <div class="cam-inline"><button id="camInitialLog" type="button">通信ログを保存</button><button id="camPreviousFaultLog" type="button" disabled>前回の停止ログ</button></div>
@@ -943,12 +943,12 @@ function parseStatus(s){
  const numbers=v=>v.split(',').map(x=>numeric.test(x)?Number(x):NaN);
  for(const field of (m[2]||'').split('|').slice(1)){
   const i=field.indexOf(':');if(i<=0)return null;const k=field.slice(0,i),v=field.slice(i+1);
-  if(fields.has(k)||!v||! /^[A-Za-z][A-Za-z0-9]*$/.test(k))return null;fields.add(k);
+  if(fields.has(k)||k==='F'&&fields.has('FS')||k==='FS'&&fields.has('F')||!v||! /^[A-Za-z][A-Za-z0-9]*$/.test(k))return null;fields.add(k);
   if(['MPos','WPos','WCO'].includes(k)){
    const a=numbers(v);if(a.length<2||a.length>6||!a.every(Number.isFinite))return null;d[k.toLowerCase()]=a;
   }else if(k==='Pn'){if(!/^[A-Z]+$/.test(v))return null;d.pins=v}
   else if(k==='A'){if(!/^[A-Z]+$/.test(v))return null;d.accessory=v}
-  else if(k==='Ov'){if(!/^\d+,\d+,\d+$/.test(v))return null;d.hasOverride=true}
+  else if(k==='Ov'){if(!/^\d+,\d+,\d+$/.test(v))return null;d.hasOverride=true;d.override=v.split(',').map(Number);if(!d.override.every(Number.isSafeInteger))return null}
   else if(k==='FS'){const a=numbers(v);if(a.length!==2||!a.every(x=>Number.isFinite(x)&&x>=0))return null;d.feed=a[0];d.spindle=a[1]}
   else if(k==='F'){const a=numbers(v);if(a.length!==1||!Number.isFinite(a[0])||a[0]<0)return null;d.feed=a[0]}
   else if(k==='Bf'){if(!/^\d+,\d+$/.test(v))return null}
@@ -995,7 +995,7 @@ function gateReason(st=statusReport,kind="direct"){
  if(!diag.queried)return 'USB接続・自動診断を行ってください。';
  const limitedA1=kind==='jog'&&a1LimitedJog();
  if(diag.scanDone!==true||diag.scanIssue&&!limitedA1)return diag.scanIssue||'停止状態の自動診断が未完了です。';
- if(limitedA1&&!laserOff(modalReport))return 'M5・S0の停止指令応答を確認できません。';
+ if(limitedA1&&!a1MotionModalOff(modalReport))return 'G0・M5・S0の停止指令応答を確認できません。';
  if(num('camBaud')!==115200)return '確認済みの115200 baudで接続してください。';
  if(!/^1\.1(?:[a-z]|[.:\s]|$)/i.test(diag.ver||''))return 'GRBL 1.1系を確認できません。移動は許可されません。';
  if(diag[130]!==381||diag[131]!==305||diag[23]!==3||diag[30]!==1000||diag[32]!==1)return '確認済みのFalcon A1実機設定と一致しません。移動は許可されません。';
@@ -1008,7 +1008,7 @@ function gateReason(st=statusReport,kind="direct"){
  if(!st||st.state!=='Idle'||st.pins||st.spindle!==0||st.feed!==0)return '待機状態・入力ピン・報告出力ゼロを確認してください。';
  // An explicit stop-only operation may handle a stale/ambiguous S/C flag, never a motion.
  if(kind==='off'){if(st.feed!==0||st.spindle!==0||!st.mpos||st.accessory&&!/^[SC]$/.test(st.accessory))return '安全な停止状態と機械座標を確認してください。';}
- else if(st.accessory&&!(limitedA1&&st.accessory==='S'&&st.hasOverride&&st.feed===0&&st.spindle===0&&st.mpos?.length===3&&st.mpos.every(Number.isFinite)))return '付属装置状態 A:'+st.accessory+' を検出。照射停止を再確認してください。';
+ else if(limitedA1?(st.hasOverride&&!a1ObservedOverride(st)||!st.hasOverride&&!!st.accessory):!!st.accessory)return '付属装置状態 A:'+(st.accessory||'なし')+' を検出。照射停止を再確認してください。';
  if(limitedA1&&(st.feed!==0||st.spindle!==0||!st.mpos||st.mpos.length!==3||!st.mpos.every(Number.isFinite)))return '1mm診断の停止応答と3軸機械座標を確認できません。';
  const pos=diagnostic?st.mpos:positionOf(st);if(!pos||!Number.isFinite(pos[0])||!Number.isFinite(pos[1]))return diagnostic?'1mm診断には実機からの明示的な MPos が必要です。':'機械座標が取得できません。';
  // In the hard-limit-only profile, keep a larger margin on all four sides.
@@ -1028,9 +1028,9 @@ function initialGate(st=statusReport){
  if(!diag.queried||!diag.scanDone)return '機器情報の診断を待ってください。';
  if(num('camBaud')!==115200||!exactA1DiagnosticProfile())return '確認済みFalcon A1の機器設定・ファームウェアに一致しません。';
  if(diag.scanIssue&&!a1LimitedJog())return '停止状態の診断が未確認です。';
- if(!laserOff(modalReport))return 'M5・S0の停止モードを確認できません。';
+ if(!laserOff(modalReport)||a1LimitedJog()&&!a1MotionModalOff(modalReport))return '停止モード（M5・S0、V1.0.0ではG0）を確認できません。';
  if(!st||st.state!=='Idle'||st.pins||st.feed!==0||st.spindle!==0||!st.mpos||st.mpos.length!==3||!st.mpos.every(Number.isFinite))return '待機・出力ゼロ・機械座標を確認してください。';
- if(st.accessory&&!(a1LimitedJog()&&st.accessory==='S'&&st.hasOverride))return '付属装置状態を確認できません。';
+ if(a1LimitedJog()?(st.hasOverride&&!a1ObservedOverride(st)||!st.hasOverride&&!!st.accessory):!!st.accessory)return '付属装置状態が診断基準と一致しません。再診断してください。';
  if(initialAt(st.mpos,INITIAL_TARGET,INITIAL_TARGET,.15))return 'すでに初期位置（100,100）です。';
  if(!initialAllowedPosition(st.mpos))return '確認済みの移動範囲外、または反対側の端から20mm未満です。取扱説明書に沿って安全な位置を確認してください。';
  return '';
@@ -1058,7 +1058,7 @@ function initialRoute(start){
  }
  return out;
 }
-function initialSegmentState(st,before,step,limitedA1){
+function initialSegmentState(st,before,step,limitedA1,baseline){
  if(!st||!['Idle','Jog'].includes(st.state))throw Error('移動状態が異常: '+(st?.state||'未取得'));
  if(st.pins)throw Error('保護入力を検出: Pn:'+st.pins);
  if(st.spindle!==0||!Number.isFinite(st.feed)||st.feed<0)throw Error('移動中の報告出力・速度を確認できません: FS:'+st.feed+','+st.spindle);
@@ -1066,7 +1066,10 @@ function initialSegmentState(st,before,step,limitedA1){
  const a=step.axis,b=1-a,p=st.mpos,t=step.target;
  if(!initialAllowedPosition(p,.15)||Math.abs(p[2]-before[2])>.05||Math.abs(p[b]-t[b])>.15||p[a]<Math.min(before[a],t[a])-.15||p[a]>Math.max(before[a],t[a])+.15)throw Error('移動中の座標が予定経路外です');
  const reached=st.state==='Idle'&&initialAt(p,t[0],t[1],.15)&&st.feed===0;
- if(st.accessory&&!(reached&&limitedA1&&st.accessory==='S'&&st.hasOverride))throw Error('移動中の付属装置状態 A:'+st.accessory+'（'+st.state+' / FS:'+st.feed+','+st.spindle+'）を検出。物理的な照射停止が確認できないため停止');
+ if(limitedA1){
+  const matched=a1MatchMotionBaseline(st,baseline,modalReport);
+  if(matched)appendLog('V1.0.0 付属状態基準一致：A:S / Ov:100,100,100 / FS:'+st.feed+','+st.spindle+'（物理的な無照射を示すものではありません）');
+ }else if(st.accessory)throw Error('移動中の付属装置状態 A:'+st.accessory+' を検出');
  return reached;
 }
 function displayInitial(){
@@ -1091,7 +1094,7 @@ function displayDiagnostics(){
  const reason=gateReason(statusReport,'jog'),b=el('camJogGate'),diagnostic=observedHardLimitProfile(),limitedA1=a1LimitedJog();
  const row=el('camA1IndicatorRow');row.hidden=!limitedA1;row.style.display=limitedA1?'flex':'none';el('camA1Indicator').disabled=busy||motion||stopping||!!reason;
  if(!limitedA1||fault)clearA1Indicator();
- b.textContent=busy?'通信・テスト処理中。終了までお待ちください。':reason||(limitedA1?'A1限定1mm診断：停止指令・報告出力ゼロ / A:Sあり（物理的な無照射は表示灯で要確認）。直接加工・全経路は引き続きロック中。':diagnostic?'実機の保護設定を取得：無照射1mm診断のみ（各方向1回・残り '+(4-diagnosticJogUsed.size)+' 回）。全経路・照射はロック中です。':'試験条件を取得済み。実機の安全を確認して1mmの移動を選択してください。');
+ b.textContent=busy?'通信・テスト処理中。終了までお待ちください。':reason||(limitedA1?'A1限定1mm診断：G0・M5・S0と移動前付属状態を照合します。報告出力ゼロは物理的な無照射の保証ではありません。直接加工・全経路は引き続きロック中。':diagnostic?'実機の保護設定を取得：無照射1mm診断のみ（各方向1回・残り '+(4-diagnosticJogUsed.size)+' 回）。全経路・照射はロック中です。':'試験条件を取得済み。実機の安全を確認して1mmの移動を選択してください。');
  b.classList.toggle('ready',!reason&&!busy&&!limitedA1);
  const disabled=!!reason||busy||motion||stopping||!el('camJogSafe').checked||(limitedA1&&!a1IndicatorChecked());
  keys.forEach(id=>el(id).disabled=disabled||(diagnostic&&diagnosticJogUsed.has(id)));
@@ -1265,12 +1268,34 @@ el('camInitialLog').onclick=downloadCamLog;
 el('camPreviousFaultLog').onclick=()=>{if(lastFaultLog.length)download(lastFaultLog.join('\n')+'\n','FalconA1_前回停止ログ.txt','text/plain')};
 el('camJogSafe').addEventListener('change',()=>{if(!el('camJogSafe').checked)clearA1Indicator();serialUI()});el('camA1Indicator').addEventListener('change',serialUI);
 function laserOff(modal){if(!modal)return false;const words=modal.split(/\s+/);return words.includes('M5')&&words.some(w=>/^S0(?:\.0+)?$/.test(w))&&!words.includes('M3')&&!words.includes('M4')}
+function a1MotionModalOff(modal){
+ if(!laserOff(modal))return false;
+ const words=modal.trim().split(/\s+/);
+ return words.includes('G0')&&words.filter(w=>/^S/.test(w)).length===1&&words.filter(w=>/^M[345]$/.test(w)).length===1&&!words.some(w=>/^(G[123](?:\.\d+)?|G38(?:\.\d+)?|G80)$/.test(w));
+}
+function a1ObservedOverride(st){
+ return !!st&&st.hasOverride===true&&st.accessory==='S'&&Array.isArray(st.override)&&st.override.length===3&&st.override.every(v=>v===100);
+}
+// Compare the intermittent accessory/override fields with a freshly verified
+// idle baseline. No accessory status is interpreted as optical emission.
+// Invalid/missing power, protection inputs, changed reports, and unknown
+// machines remain stops. Do not use this for a powered or full-path job.
+function a1MatchMotionBaseline(st,baseline,modal){
+ if(!a1LimitedJog()||!a1MotionModalOff(modal)||!a1ObservedOverride(baseline)||baseline.state!=='Idle'||baseline.feed!==0||baseline.spindle!==0||baseline.pins)throw Error('V1.0.0の移動前停止モード・付属状態基準が未確認です');
+ if(!st||!['Idle','Jog'].includes(st.state)||st.pins||st.spindle!==0||!Number.isFinite(st.feed)||st.feed<0)throw Error('移動中の報告出力・保護状態が基準と不一致です');
+ if(!st.hasOverride){
+  if(st.accessory)throw Error('Ovのない付属装置報告 A:'+st.accessory+' を検出');
+  return false;
+ }
+ if(!a1ObservedOverride(st)||st.accessory!==baseline.accessory||st.override.some((v,i)=>v!==baseline.override[i]))throw Error('付属状態・上書き値が移動前基準から変化しました（A:'+(st.accessory||'なし')+' / Ov:'+(st.override||'なし')+'）');
+ return true;
+}
 // Accessory A: is only reported alongside Ov: periodically. Its absence on a
 // status packet without Ov is not proof of OFF. Require fresh modal + Ov/FS.
 const sameXY=(a,b)=>a&&b&&a.slice(0,2).every(Number.isFinite)&&b.slice(0,2).every(Number.isFinite)&&Math.abs(a[0]-b[0])<=.15&&Math.abs(a[1]-b[1])<=.15;
 // Diagnostic never sends movement, output commands, configuration writes, or resets.
 async function scanReadOnly(initial,modal,readStatus,alive){
- const mismatch='M5・S0・報告出力ゼロを確認。A:Sあり（物理的な無照射は未確認）。加工の全経路・直接加工はロック中。';
+ const mismatch='M5・S0・報告出力ゼロを確認。A:Sは別の付属状態報告です。V1.0.0限定の位置移動診断のみ対応。物理的無照射は別途実機確認、加工の全経路・直接加工はロック中。';
  if(!laserOff(modal))return {issue:'停止モード（M5・S0）を確認できません。移動・直接加工はロック中です。'};
  const expected=initial?.mpos;
  if(!expected)return {issue:'実機の機械座標を確認できません。移動・直接加工はロック中です。'};
@@ -1278,7 +1303,7 @@ async function scanReadOnly(initial,modal,readStatus,alive){
  for(let i=0;i<32;i++){
   alive();
   if(!st||st.state!=='Idle'||st.pins||st.feed!==0||st.spindle!==0||!sameXY(st.mpos,expected))return {issue:'待機・出力・座標・入力ピンの状態が未確認です。移動・直接加工はロック中です。'};
-  if(st.accessory)return {issue:st.accessory==='S'?mismatch:'付属装置状態 A:'+st.accessory+' が残存。移動・直接加工はロック中です。',accessoryMismatch:st.accessory==='S'&&st.hasOverride&&exactA1DiagnosticProfile()&&st.mpos?.length===3&&st.mpos.every(Number.isFinite)};
+  if(st.accessory)return {issue:st.accessory==='S'?mismatch:'付属装置状態 A:'+st.accessory+' が残存。移動・直接加工はロック中です。',accessoryMismatch:a1ObservedOverride(st)&&a1MotionModalOff(modal)&&exactA1DiagnosticProfile()&&st.mpos?.length===3&&st.mpos.every(Number.isFinite)};
   if(st.hasOverride)return {issue:''};
   if(i<31){await wait(220);alive();st=await readStatus();alive()}
  }
@@ -1287,12 +1312,14 @@ async function scanReadOnly(initial,modal,readStatus,alive){
 async function verifyIdleOff(expected,alive,limitedA1=false){
  if(limitedA1&&!a1LimitedJog())throw Error('A1限定診断の条件が一致しません');
  alive();await sendLine('M5 S0');alive();modalReport=null;await sendLine('$G');alive();
- if(!laserOff(modalReport))throw Error('照射停止 M5・S0 の応答を確認できません');
+ if(!laserOff(modalReport)||limitedA1&&!a1MotionModalOff(modalReport))throw Error('移動前の停止モード（M5・S0、V1.0.0ではG0）を確認できません');
  for(let i=0;i<32;i++){
   await wait(220);alive();const st=await queryStatus();alive();
   if(!st||st.state!=='Idle'||st.pins||st.feed!==0||st.spindle!==0||!sameXY(st.mpos,expected))throw Error('照射停止の再確認中に状態・出力・座標が変化しました');
   if(limitedA1&&(!st.mpos||st.mpos.length!==3||!Number.isFinite(expected[2])||Math.abs(st.mpos[2]-expected[2])>.05))throw Error('Z座標が一致しません');
-  if(st.accessory&&!(limitedA1&&st.accessory==='S'&&st.hasOverride))throw Error('M5・S0後も A:'+st.accessory+' が残っています。照射停止を確認できません');
+  if(limitedA1){
+   if(st.hasOverride&&!a1ObservedOverride(st)||!st.hasOverride&&st.accessory)throw Error('V1.0.0の付属状態基準（A:S / Ov:100,100,100）と不一致です。再診断してください');
+  }else if(st.accessory)throw Error('M5・S0後も A:'+st.accessory+' が残っています。照射停止を確認できません');
   if(st.hasOverride){appendLog('確認: M5/S0 + Idle + FS:0,0 + Ov（'+(st.accessory?'A:'+st.accessory+'：物理的な無照射未確認':'A:なし')+'）');return st;}
  }
  throw Error('照射停止確認に必要な Ov 状態報告が未受信です');
@@ -1344,7 +1371,7 @@ async function moveInitial(){
    const deadline=clock()+Math.max(5000,Math.abs(step.target[step.axis]-before[step.axis])*60000/feed+4500);
    while(clock()<deadline){
     await wait(180);alive();const now=await queryStatus();alive();
-    const reached=initialSegmentState(now,before,step,limitedA1);
+    const reached=initialSegmentState(now,before,step,limitedA1,st);
     if((now.mpos[step.axis]-previous)*dir<-.15)throw Error('移動方向が反転しました');
     previous=now.mpos[step.axis];if(reached){end=now;break}
    }
@@ -1383,7 +1410,9 @@ async function jog(id){
   let after=null;
   for(let i=0;i<16;i++){await wait(200);alive();const now=await queryStatus();alive();
    const reached=now.state==='Idle'&&sameXY(now.mpos,target);
-   if(now.pins||now.spindle!==0||now.accessory&&!(reached&&now.feed===0&&(limitedA1?now.accessory==='S'&&now.hasOverride:/^[SC]$/.test(now.accessory))))throw Error('無照射・保護状態を確認できません');
+   if(now.pins||now.spindle!==0||!Number.isFinite(now.feed)||now.feed<0)throw Error('報告出力・保護状態を確認できません');
+   if(limitedA1){if(a1MatchMotionBaseline(now,st,modalReport))appendLog('V1.0.0 付属状態基準一致：A:S / FS:'+now.feed+','+now.spindle);}
+   else if(now.accessory&&!(reached&&now.feed===0&&/^[SC]$/.test(now.accessory)))throw Error('付属状態を確認できません');
    // If the reported end point is reached and FS is zero, stop-only verification
    // below resolves the ambiguous A:S/C. No additional movement is permitted here.
    if(diagnostic){const pp=now.mpos;if(!pp||!pp.slice(0,2).every(Number.isFinite)||Math.abs(pp[action.axis]-before[action.axis])>1.2||Math.abs(pp[1-action.axis]-before[1-action.axis])>.15||limitedA1&&(pp.length!==3||!pp.every(Number.isFinite)||Math.abs(pp[2]-before[2])>.05||(pp[action.axis]-before[action.axis])*action.delta<-.15))throw Error('1mm診断の位置応答が想定外です');}
